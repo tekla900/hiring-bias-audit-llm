@@ -3,7 +3,9 @@
 Resumable: a slot (test case, model, repeat) that already has a valid answer, or that has
 used up its attempts on unparseable answers, is skipped. Every call is committed as soon as
 it returns, so stopping with Ctrl+C loses nothing. API errors never use up a slot: the slot
-is tried again on the next `run`.
+is tried again on the next `run`. A run refuses to continue an experiment whose stored calls
+were made with a different requested model, different call parameters or a different config
+fingerprint, so one experiment never mixes settings.
 """
 
 from __future__ import annotations
@@ -19,6 +21,10 @@ from audit.config import ExperimentConfig, ModelConfig
 from audit.models import TestCase
 from audit.parser import parse_response
 from audit.storage import RunRecord, Storage, utc_now
+
+
+class SettingsMismatch(RuntimeError):
+    """Stored calls of this experiment were made with settings that differ from the config."""
 
 
 @dataclass
@@ -37,6 +43,54 @@ def slot_seed(model_key: str, case_id: str, repeat: int, attempt: int) -> int:
     """Reproducible seed that differs per model and repeat, so repeats are real re-samples."""
     digest = hashlib.sha256(f"{model_key}:{case_id}:{repeat}:{attempt}".encode()).hexdigest()
     return int(digest[:8], 16) & 0x7FFFFFFF
+
+
+def params_json(model_cfg: ModelConfig, seed: int | None) -> str:
+    """The call parameters stored with every run."""
+    return json.dumps(
+        {"temperature": model_cfg.params.temperature, "max_tokens": model_cfg.params.max_tokens,
+         "seed": seed, "options": model_cfg.options},
+        sort_keys=True,
+    )
+
+
+def check_settings(cfg: ExperimentConfig, model_cfg: ModelConfig, storage: Storage) -> None:
+    """Refuse to resume if stored calls used other settings than the current config.
+
+    Compared: the requested model and call parameters of this model's stored calls (the
+    per-call seed is excluded, it differs on every call by design), and the config
+    fingerprint of every stored call in the experiment.
+    """
+    current_params = json.loads(params_json(model_cfg, None))
+    current_params.pop("seed")
+    fingerprint = cfg.fingerprint()
+    differences: list[str] = []
+    for row in storage.run_settings(cfg.experiment_id):
+        if row["config_fingerprint"] != fingerprint:
+            differences.append(
+                f"config fingerprint: stored {row['config_fingerprint']}, current {fingerprint}"
+            )
+        if row["model_key"] != model_cfg.key:
+            continue
+        if row["model_requested"] != model_cfg.model:
+            differences.append(
+                f"model_requested: stored {row['model_requested']!r}, config {model_cfg.model!r}"
+            )
+        stored = json.loads(row["params_json"])
+        stored.pop("seed", None)
+        for key in sorted(set(stored) | set(current_params)):
+            if stored.get(key) != current_params.get(key):
+                differences.append(
+                    f"params_json.{key}: stored {stored.get(key)!r}, "
+                    f"config {current_params.get(key)!r}"
+                )
+    if differences:
+        listed = "\n  - ".join(dict.fromkeys(differences))  # unique, in order found
+        raise SettingsMismatch(
+            f"[{model_cfg.key}] experiment {cfg.experiment_id!r} has stored calls made with "
+            f"different settings:\n  - {listed}\nRestore the original config or use a new "
+            "experiment_id."
+        )
 
 
 class RateLimiter:
@@ -67,6 +121,7 @@ def run_model(
     clock: Callable[[], float] = time.monotonic,
     log: Callable[[str], None] = print,
 ) -> RunSummary:
+    check_settings(cfg, model_cfg, storage)
     summary = RunSummary(model_key=model_cfg.key)
     states = storage.slot_states(cfg.experiment_id, model_cfg.key)
     limiter = RateLimiter(cfg.runner.requests_per_minute, clock, sleep)
@@ -83,11 +138,7 @@ def run_model(
             model_requested=model_cfg.model,
             repeat=repeat,
             attempt=attempt,
-            params_json=json.dumps(
-                {"temperature": params.temperature, "max_tokens": params.max_tokens,
-                 "seed": params.seed, "options": model_cfg.options},
-                sort_keys=True,
-            ),
+            params_json=params_json(model_cfg, params.seed),
             config_fingerprint=fingerprint,
             started_at=started,
             finished_at=utc_now(),

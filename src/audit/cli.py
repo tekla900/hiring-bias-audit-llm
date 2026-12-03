@@ -14,7 +14,7 @@ from audit.config import ExperimentConfig, ModelConfig, ModelParams, load_config
 from audit.estimate import estimate
 from audit.generator import DataError, generate_cases, load_dataset
 from audit.report import write_report
-from audit.runner import run_model
+from audit.runner import SettingsMismatch, run_model
 from audit.storage import Storage, StorageError
 
 
@@ -253,7 +253,7 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_analyze(cfg)
         if args.command == "report":
             return cmd_report(cfg)
-    except (DataError, StorageError, KeyError, FileNotFoundError) as exc:
+    except (DataError, StorageError, SettingsMismatch, KeyError, FileNotFoundError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0

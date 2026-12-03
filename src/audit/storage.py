@@ -271,6 +271,14 @@ class Storage:
                 state.parse_failures += 1
         return states
 
+    def run_settings(self, experiment_id: str) -> list[sqlite3.Row]:
+        """Distinct model_key, model_requested, params_json, config_fingerprint of stored calls."""
+        return self.conn.execute(
+            "SELECT DISTINCT model_key, model_requested, params_json, config_fingerprint "
+            "FROM runs WHERE experiment_id = ?",
+            (experiment_id,),
+        ).fetchall()
+
     def insert_run(self, record: RunRecord) -> None:
         values = asdict(record)
         if values["invite"] is not None:

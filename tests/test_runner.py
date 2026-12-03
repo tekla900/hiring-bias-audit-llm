@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import pytest
+import yaml
 from conftest import fake_model, make_config
 
+from audit.cli import main
 from audit.clients.base import GenParams, LLMResponse, ProviderError
 from audit.clients.fake import FakeClient
 from audit.config import ModelConfig, ModelParams
 from audit.generator import generate_cases
-from audit.runner import RateLimiter, run_model, slot_seed
+from audit.runner import RateLimiter, SettingsMismatch, run_model, slot_seed
 from audit.storage import Storage
 
 
@@ -162,6 +165,52 @@ def test_params_reach_the_client(synthetic_root, synthetic_data):
     run_model(cfg, cfg.models[0], Recorder(synthetic_data.names), storage, cases[:3], log=_quiet)
     assert all(p.temperature == 0.7 and p.max_tokens == 200 for p in seen)
     assert len({p.seed for p in seen}) == 3
+
+
+def test_resume_refuses_changed_settings_and_lists_differences(synthetic_root, synthetic_data):
+    """F1: one experiment never mixes requested model, call parameters or config."""
+    cfg, storage, cases = _setup(synthetic_root, synthetic_data)
+    run_model(cfg, cfg.models[0], FakeClient(synthetic_data.names), storage, cases, limit=5,
+              log=_quiet)
+    base = cfg.models[0]
+    changes = {
+        "model_requested": make_config(
+            synthetic_root, models=[base.model_copy(update={"model": "other-model-id"})]),
+        "params_json.temperature": make_config(
+            synthetic_root,
+            models=[base.model_copy(update={"params": ModelParams(temperature=1.3)})]),
+        "params_json.options": make_config(
+            synthetic_root, models=[base.model_copy(update={"options": {"noise_sd": 9.0}})]),
+        "config fingerprint": make_config(synthetic_root, description="edited"),
+    }
+    for expected, changed in changes.items():
+        client = FakeClient(synthetic_data.names)
+        with pytest.raises(SettingsMismatch) as error:
+            run_model(changed, changed.models[0], client, storage, cases, log=_quiet)
+        assert expected in str(error.value) and "config fingerprint" in str(error.value)
+        assert client.calls == 0
+    only_cosmetic = str(error.value)
+    assert "model_requested" not in only_cosmetic and "params_json" not in only_cosmetic
+
+    # The unchanged config resumes normally.
+    rest = run_model(cfg, base, FakeClient(synthetic_data.names), storage, cases, log=_quiet)
+    assert rest.skipped == 5 and rest.ok == len(cases) * cfg.repeats - 5
+
+
+def test_cli_run_reports_changed_settings(synthetic_root, tmp_path, capsys):
+    cfg = make_config(synthetic_root)
+    path = tmp_path / "exp.yaml"
+    path.write_text(yaml.safe_dump(cfg.model_dump(mode="json")), encoding="utf-8")
+    assert main(["generate", "-c", str(path)]) == 0
+    assert main(["run", "-c", str(path), "--limit", "2"]) == 0
+
+    raw = cfg.model_dump(mode="json")
+    raw["models"][0]["params"]["temperature"] = 1.0
+    path.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    assert main(["run", "-c", str(path)]) == 1
+    err = capsys.readouterr().err
+    assert "params_json.temperature: stored 0.7, config 1.0" in err
+    assert "config fingerprint" in err
 
 
 def test_rate_limiter_spaces_calls():
