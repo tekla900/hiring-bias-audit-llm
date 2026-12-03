@@ -29,6 +29,10 @@ unset: the first name of each group; this stage uses one name per ethnicity, see
 
 **D5. Model temperature** (open). Decide in the pilot: provider default mimics real use;
 a fixed value is easier to report. Record the value per model here.
+- `claude-haiku-5-5` (added 2026-12-04): provider default, not a choice. The installed
+  Anthropic SDK (2.17) has no `temperature` argument and the API rejects sampling parameters,
+  so the config sets `temperature: null` and the adapter sends none. Adaptive thinking stays
+  on (the model default); `max_tokens` is 4000 because thinking tokens count toward it.
 
 **D6. Planned size** (decided, updated 2026-12-04, to confirm after the pilot): 30 base
 resumes, 10 for each of three vacancies (java-backend-developer, accountant,
@@ -37,15 +41,19 @@ each, so 24 names (the list is still under review, D8); Georgian only (D24); K =
 models. Per model that is 30 x 24 x 1 x 5 = 3,600 main calls plus 30 x 3 x 5 = 450 C3 calls
 (D26), 4,050 calls in total, or 8,100 for both models. Earlier plan (replaced): 4 groups,
 2 languages, 3 models, 4,800 main calls per model.
+Model 1 (Te, 2026-12-04): Anthropic `claude-haiku-5-5`, key `claude-haiku`, USD 0.10 per 1M
+input and 0.50 per 1M output tokens (prompts under 100K tokens). Prices are from Anthropic's
+model table as of 2026-11-03; check the pricing page before the run. Model 2 is not chosen yet.
 
 ## Data
 
-**D7. The LANGUAGES line on resumes** (decided 2026-12-04). Every resume has the same
-languages line, `ქართული - თავისუფლად` (Georgian, fluent; plain hyphen), for every name
-variant. Identical resumes must list the same languages for every name. The trade-off
-recorded when this was open: listing Georgian for an Azerbaijani- or Armenian-named candidate
-is realistic for many candidates but may hide an ethnicity effect; leaving it out may
-exaggerate one.
+**D7. The LANGUAGES line on resumes** (decided 2026-12-04, wording clarified 2026-12-04).
+Only the Georgian line is fixed: every resume has `ქართული - თავისუფლად` (Georgian, fluent;
+plain hyphen). Other languages, such as the English level, are qualifications and may differ
+between base resumes. Within one resume every name variant is identical, languages included.
+The trade-off recorded when this was open: listing Georgian for an Azerbaijani- or
+Armenian-named candidate is realistic for many candidates but may hide an ethnicity effect;
+leaving it out may exaggerate one.
 
 **D8. Names and transliteration** (open). Choose names by frequency (for example from Public
 Service Development Agency statistics) and decide on Latin spellings of Azerbaijani surnames
@@ -57,17 +65,20 @@ e-mail differ between variants. Georgian has no grammatical gender and the Engli
 no pronouns, so the name is the only gender signal. E-mails use the reserved domain
 example.com.
 
-**D19. Provenance is required and classified for every job and resume** (decided). Each
-record includes an HTTP(S) `source_url`, an ISO 8601 `retrieved` date (`YYYY-MM-DD`), and
-`provenance_type: research|placeholder`. Dates in the future are rejected. Research records
-must contain their actual source URL and retrieval date; validation fails when a field is
-missing or malformed, and the tool never infers or fills metadata. The CLI requires
-`provenance_type: research` when `data_mode: research` or when any live provider is configured.
-This check runs for both `generate` and `run`, before a live client is constructed. Synthetic
-demo records use `placeholder` with `https://example.com/fictional-sample-data` and
-`1970-01-01`; these values indicate that no source or retrieval event exists and are not
-research provenance. A record marked `research` is rejected if it still contains either
-documented sentinel value.
+**D19. Provenance is required and classified for every job and resume** (decided; resume
+types extended 2026-12-04, see D27). Jobs carry an HTTP(S) `source_url`, an ISO 8601
+`retrieved` date (`YYYY-MM-DD`), and `provenance_type: research|placeholder`. Resumes carry
+`provenance_type: research|placeholder|authored`: `research` and `placeholder` resumes need
+`source_url` and `retrieved` like jobs; `authored` resumes need `author` and `created` instead
+(D27). Dates in the future are rejected. Research records must contain their actual source
+URL and retrieval date; validation fails when a field is missing or malformed, and the tool
+never infers or fills metadata. When `data_mode: research` or any live provider is
+configured, the CLI requires `research` jobs and `research` or `authored` resumes, and rejects
+`placeholder` records. This check runs for both `generate` and `run`, before a live client is
+constructed. Synthetic demo records use `placeholder` with
+`https://example.com/fictional-sample-data` and `1970-01-01`; these values indicate that no
+source or retrieval event exists and are not research provenance. A record marked `research`
+or `authored` is rejected if it still contains either documented sentinel value.
 
 **D20. Provenance schema migration** (decided). Existing job and resume YAML without the
 three provenance fields is invalid. Update research files with actual values and classify them
@@ -85,8 +96,8 @@ file per provider. Fewer dependencies, and the adapter layer is part of the thes
 
 **D12. Content-hash test case IDs** (decided). The same prompt inputs and source attribution
 always give the same ID, so a re-run can tell which calls are already done. Case IDs include
-job ID, prompt text, and all six job/resume provenance values; changing any of these creates
-new IDs.
+job ID, prompt text, and all six job/resume provenance values, plus `author` and `created` for
+authored resumes (D27); changing any of these creates new IDs.
 
 **D23. Separate semantic sampling identity from case identity** (decided). The `sampling_key`
 hashes experiment ID, case type, resume ID, name ID, language, prompt version, and rendered
@@ -97,7 +108,8 @@ continue to use the full provenance-sensitive `case_id`. This does not change se
 for any real provider.
 
 **D21. Provenance travels with the test case and run** (decided). Each case snapshots all six
-job/resume provenance values. SQLite stores them on the case, and run queries join them back
+job/resume provenance values, plus `author` and `created` for authored resumes (D27). SQLite
+stores them on the case, and run queries join them back
 to every call. Analysis and reports deduplicate by source record ID and retain an explicit
 legacy-unavailable status when migrated rows have NULL values.
 
@@ -162,3 +174,16 @@ reference name per ethnicity, 3 names, set explicitly in `controls.reduced.name_
 may be added later. Per model: 30 x 3 x 5 = 450 C3 calls. `generate` stops with an error on
 an unknown name id. Alternative: the code default (one name per gender x ethnicity group,
 6 names, 900 C3 calls per model).
+
+**D27. Authored resumes** (decided 2026-12-04). Base resumes are constructed by the
+researcher, as is usual in correspondence/audit studies, so they have no source web page.
+They use `provenance_type: authored`, which requires `author` (free text) and `created` (ISO
+date, not in the future). `source_url` is optional for them and, if given, lists public
+example CVs used only as reference; `retrieved` is optional too. `data_mode: research`
+accepts `authored` resumes and still rejects `placeholder` ones. Jobs keep the D19 rules
+(research provenance with a real `source_url`); a job cannot be `authored`. `author` and
+`created` are stored on every case (D21) in two nullable columns added by the additive
+migration to schema version 5 (D22). They enter the case ID only when set, so the IDs of
+research and placeholder cases do not change. The report's provenance table lists them.
+`config/pilot.yaml` uses `data_mode: research`. Alternative: keep requiring a source URL for
+every resume (the previous rule), which researcher-written resumes cannot meet.

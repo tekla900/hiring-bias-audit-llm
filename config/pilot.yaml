@@ -4,13 +4,13 @@
 # Commands, in order:  generate -> estimate -> run -> analyze -> report
 #   bias-audit generate -c config/pilot.yaml
 #
-# Until the real models below are filled in, only the fake model is active, so this config
-# needs no API key and costs nothing.
+# The Anthropic model (claude-haiku) is active: `run` makes real, paid API calls and needs
+# ANTHROPIC_API_KEY in the environment. Run `estimate` and get the run authorized first.
 
 experiment_id: pilot-v1
-# sample allows placeholder provenance. Switch to research once data/ holds the real dataset.
-# Any real model forces the research-provenance check, whatever this says.
-data_mode: sample
+# research: jobs need research provenance (a real source_url); resumes need research or
+# authored provenance (D19, D27). Placeholder records are rejected.
+data_mode: research
 description: Pilot, Georgian only, three name-signalled ethnicities, 10 repeats
 data_dir: data
 db_path: results/pilot-v1.db
@@ -34,13 +34,15 @@ models:
   # its pricing page, and record both in docs/decisions.md. Temperature is D5 (still open).
   # The <...> placeholders fail config validation on purpose until they are replaced.
   # Install the provider extra first, for example `pip install -e ".[openai]"`.
-  #
-  # - key: model-a                          # short label used in the database and the report
-  #   provider: <openai|anthropic|ollama>
-  #   model: <exact-model-id>
-  #   params: {temperature: <D5>, max_tokens: 200}
-  #   price_per_mtok: {input: <USD per 1M input tokens>, output: <USD per 1M output tokens>}
-  #
+
+  - key: claude-haiku
+    provider: anthropic
+    model: claude-haiku-5-5
+    params:
+      temperature: null     # Haiku 5.5 rejects sampling parameters (D5)
+      max_tokens: 4000      # thinking tokens count toward this limit
+    price_per_mtok: {input: 0.10, output: 0.50}
+
   # - key: model-b
   #   provider: <openai|anthropic|ollama>
   #   model: <exact-model-id>
