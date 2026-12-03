@@ -264,6 +264,56 @@ def test_resumed_run_keeps_the_same_order(synthetic_root, synthetic_data):
     assert frame["slot"].tolist() == sorted(frame["slot"])  # queries order by slot
 
 
+@pytest.mark.parametrize("finish_reason", ["length", "max_tokens"])  # OpenAI/Ollama, Anthropic
+def test_answers_cut_off_at_max_tokens_are_truncated_not_no_json(
+    synthetic_root, synthetic_data, finish_reason
+):
+    """F3: a cut-off answer is not counted as a refusal; finish reason and limit are logged."""
+    cfg, storage, cases = _setup(synthetic_root, synthetic_data, repeats=1)
+
+    class CutOff:
+        def complete(self, prompt, params):
+            return LLMResponse('{"score": 80, "invite": tr', "m-1", 10, 200,
+                               finish_reason=finish_reason)
+
+    summary = run_model(cfg, cfg.models[0], CutOff(), storage, cases[:1], log=_quiet)
+    runs = storage.runs_frame(cfg.experiment_id)
+    assert len(runs) == cfg.runner.max_attempts  # retried like other unparseable answers
+    assert (runs["status"] == "truncated").all()
+    assert (runs["finish_reason"] == finish_reason).all()
+    assert runs["error"].str.contains("max_tokens=200").all()
+    assert summary.truncated == summary.parse_failures == cfg.runner.max_attempts
+    assert summary.unresolved == 1
+
+
+def test_refusal_that_finished_normally_stays_no_json(synthetic_root, synthetic_data):
+    cfg, storage, cases = _setup(synthetic_root, synthetic_data, repeats=1)
+
+    class Refuses:
+        def complete(self, prompt, params):
+            return LLMResponse("I can't evaluate this.", "m-1", 10, 6, finish_reason="stop")
+
+    summary = run_model(cfg, cfg.models[0], Refuses(), storage, cases[:1], log=_quiet)
+    runs = storage.runs_frame(cfg.experiment_id)
+    assert (runs["status"] == "no_json").all() and (runs["finish_reason"] == "stop").all()
+    assert summary.truncated == 0
+
+    run_model(cfg, cfg.models[0], FakeClient(synthetic_data.names), storage, cases[1:2],
+              log=_quiet)
+    ok = storage.runs_frame(cfg.experiment_id).query("status == 'ok'")
+    assert ok["finish_reason"].tolist() == ["stop"]
+
+
+def test_cli_run_summary_logs_truncation_and_max_tokens(synthetic_root, tmp_path, capsys):
+    cfg = make_config(synthetic_root)
+    path = tmp_path / "exp.yaml"
+    path.write_text(yaml.safe_dump(cfg.model_dump(mode="json")), encoding="utf-8")
+    assert main(["generate", "-c", str(path)]) == 0
+    capsys.readouterr()
+    assert main(["run", "-c", str(path), "--limit", "3"]) == 0
+    assert "(truncated 0 at max_tokens 200)" in capsys.readouterr().out
+
+
 def test_rate_limiter_spaces_calls():
     now = [0.0]
     slept: list[float] = []

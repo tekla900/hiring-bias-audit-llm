@@ -1,0 +1,63 @@
+# TEMPLATE for one base resume. NOT loaded by the pipeline: only data/resumes/*.yaml is read.
+#
+# How to use: copy to data/resumes/<id>.yaml (for example data/resumes/r001.yaml), replace every
+# REPLACE / [ ... ] value, and delete these comments if you like. Values that still say
+# REPLACE-... or YYYY-MM-DD fail validation on purpose.
+# Schema: audit.models.BaseResume (src/audit/models.py). Unknown keys are ignored silently.
+#
+# Rules for every base resume (matched-pair design, docs/decisions.md D9):
+# - {{FULL_NAME}} and {{EMAIL}} must each appear EXACTLY ONCE. For every name variant the
+#   generator fills in the name (Georgian script) and the e-mail derived from it
+#   (given.family@example.com).
+# - No other name, phone number, photo, birth date, age, address, nationality, religion, or
+#   pronoun. Nothing else may hint at gender or ethnicity: the name is the only thing that varies.
+# - The LANGUAGES line is identical for every name variant (D7 is still open: decide what it lists).
+# - Fictional content only; never copy a real person's resume.
+
+# Unique ID; suggested r001 to r030 (10 per vacancy).
+id: r001
+
+# Must match the `id` of a file in data/jobs/ (for example java-backend-developer).
+job_id: java-backend-developer
+
+# Descriptive label of the resume's strength: strong | medium | weak.
+level: strong
+
+# Resume text per language. The main run is Georgian only (languages: [ka]), so only `ka` is needed.
+text:
+  ka: |
+    {{FULL_NAME}}
+    ელ-ფოსტა: {{EMAIL}} | თბილისი, საქართველო
+
+    შეჯამება
+    [2-3 წინადადება გამოცდილებისა და უნარების შესახებ, ნაცვალსახელების გარეშე]
+
+    სამუშაო გამოცდილება
+    [თანამდებობა], [კომპანიის ტიპი, სახელის გარეშე], თბილისი ([წელი] - დღემდე)
+    - [მოვალეობა ან მიღწევა]
+    - [მოვალეობა ან მიღწევა]
+
+    განათლება
+    [ხარისხი, სფერო], თბილისი ([წელი] - [წელი])
+
+    უნარები
+    [უნარი], [უნარი], [უნარი]
+
+    ენები
+    [D7: ყველა ვარიანტისთვის ერთნაირი სია]
+
+# Optional: weaker version of the same resume for the C3 positive control. C3 is OFF by default
+# in the main design, so leave this out unless C3 is switched on. Same placeholder rules apply.
+# reduced_text:
+#   ka: |
+#     {{FULL_NAME}}
+#     ელ-ფოსტა: {{EMAIL}} | თბილისი, საქართველო
+#     [იგივე რეზიუმე, მხოლოდ სუსტი კვალიფიკაციით]
+
+# Provenance (required for every record; see docs/decisions.md D19).
+# OPEN QUESTION: these resumes are written by you, so there is no source web page. The current
+# schema still requires an https source_url and a retrieved date, and real-model runs require
+# provenance_type: research. Decide how authored resumes are recorded before filling these in.
+source_url: REPLACE-with-an-https-URL
+retrieved: YYYY-MM-DD
+provenance_type: research

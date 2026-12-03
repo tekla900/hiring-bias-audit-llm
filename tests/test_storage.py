@@ -97,8 +97,9 @@ def test_additive_migration_preserves_previous_cases_and_runs(tmp_path):
             "resume_source_url", "resume_retrieved", "resume_provenance_type",
         } <= columns
         run_columns = {row["name"] for row in storage.conn.execute("PRAGMA table_info(runs)")}
-        assert "slot" in run_columns
-        assert storage.conn.execute("SELECT slot FROM runs").fetchone()["slot"] is None
+        assert {"slot", "finish_reason"} <= run_columns
+        legacy_run = storage.conn.execute("SELECT slot, finish_reason FROM runs").fetchone()
+        assert legacy_run["slot"] is None and legacy_run["finish_reason"] is None
 
     # Opening an already migrated database again is a no-op.
     with Storage(db_path) as storage:

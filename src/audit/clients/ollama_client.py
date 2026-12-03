@@ -52,4 +52,5 @@ class OllamaClient:
             model_version=data.get("model"),
             input_tokens=data.get("prompt_eval_count"),
             output_tokens=data.get("eval_count"),
+            finish_reason=data.get("done_reason"),  # "length" = hit num_predict
         )

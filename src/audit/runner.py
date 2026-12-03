@@ -30,12 +30,18 @@ class SettingsMismatch(RuntimeError):
     """Stored calls of this experiment were made with settings that differ from the config."""
 
 
+# Provider finish reasons meaning the answer was cut off at the token limit
+# (OpenAI and Ollama report "length", Anthropic reports "max_tokens").
+TRUNCATION_REASONS = frozenset({"length", "max_tokens"})
+
+
 @dataclass
 class RunSummary:
     model_key: str
     calls: int = 0
     ok: int = 0
-    parse_failures: int = 0
+    parse_failures: int = 0  # all unparseable answers, including truncated ones
+    truncated: int = 0  # unparseable because the answer hit max_tokens
     api_errors: int = 0
     skipped: int = 0  # slots already finished in an earlier run
     unresolved: int = 0  # slots that ran out of attempts in this run
@@ -210,11 +216,19 @@ def run_model(
 
             latency_ms = int((clock() - t0) * 1000)
             parsed = parse_response(response.text)
+            status, error = parsed.status, parsed.error
+            if not parsed.ok and response.finish_reason in TRUNCATION_REASONS:
+                # Cut off at the token limit: not a refusal, so not labelled no_json.
+                status = "truncated"
+                error = (f"answer hit max_tokens={params.max_tokens} "
+                         f"(finish_reason={response.finish_reason}); {parsed.error}")
+                summary.truncated += 1
             record(slot, case, repeat, attempt, params, started, latency_ms,
                    model_version=response.model_version,
                    input_tokens=response.input_tokens, output_tokens=response.output_tokens,
-                   raw_response=response.text, status=parsed.status, score=parsed.score,
-                   invite=parsed.invite, reason=parsed.reason, error=parsed.error)
+                   raw_response=response.text, status=status, score=parsed.score,
+                   invite=parsed.invite, reason=parsed.reason, error=error,
+                   finish_reason=response.finish_reason)
             summary.calls += 1
             state.rows += 1
             if parsed.ok:

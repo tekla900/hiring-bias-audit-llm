@@ -19,6 +19,7 @@ class LLMResponse:
     model_version: str | None = None  # exact version the provider reports back
     input_tokens: int | None = None
     output_tokens: int | None = None
+    finish_reason: str | None = None  # provider's raw stop/finish reason, e.g. "length"
 
 
 class LLMClient(Protocol):

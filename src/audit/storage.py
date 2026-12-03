@@ -12,7 +12,7 @@ import pandas as pd
 
 from audit.models import CaseType, TestCase
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 PROVENANCE_COLUMNS = {
     "job_source_url": "TEXT",
     "job_retrieved": "TEXT",
@@ -24,7 +24,10 @@ PROVENANCE_COLUMNS = {
 # Nullable columns added to existing databases, per table, in the order they are added.
 ADDED_COLUMNS = {
     "test_cases": PROVENANCE_COLUMNS,  # v2
-    "runs": {"slot": "INTEGER"},  # v3: position of the call in the seeded call order
+    "runs": {
+        "slot": "INTEGER",  # v3: position of the call in the seeded call order
+        "finish_reason": "TEXT",  # v4: provider's stop/finish reason
+    },
 }
 
 SCHEMA = """
@@ -75,6 +78,7 @@ CREATE TABLE IF NOT EXISTS runs (
     invite             INTEGER,
     reason             TEXT,
     error              TEXT,
+    finish_reason      TEXT,
     UNIQUE (experiment_id, test_case_id, model_key, repeat, attempt),
     FOREIGN KEY (experiment_id, test_case_id) REFERENCES test_cases (experiment_id, id)
 );
@@ -83,7 +87,10 @@ CREATE INDEX IF NOT EXISTS idx_runs_slot
     ON runs (experiment_id, model_key, test_case_id, repeat);
 """
 
-PARSE_FAILURES = ("no_json", "invalid_json", "missing_field", "invalid_value", "out_of_range")
+PARSE_FAILURES = (
+    "no_json", "invalid_json", "missing_field", "invalid_value", "out_of_range",
+    "truncated",  # unparseable because the answer hit max_tokens
+)
 
 
 class StorageError(RuntimeError):
@@ -122,6 +129,7 @@ class RunRecord:
     reason: str | None
     error: str | None
     slot: int | None = None  # 1-based position in the seeded call order
+    finish_reason: str | None = None  # provider's stop/finish reason; None for API errors
 
 
 @dataclass

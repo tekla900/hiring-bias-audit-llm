@@ -43,9 +43,11 @@ class OpenAIClient:
         except Exception as exc:  # SDK raises many error types; the runner retries all
             raise ProviderError(f"{type(exc).__name__}: {exc}") from exc
         usage = getattr(resp, "usage", None)
+        choice = resp.choices[0]
         return LLMResponse(
-            text=resp.choices[0].message.content or "",
+            text=choice.message.content or "",
             model_version=getattr(resp, "model", None),
             input_tokens=getattr(usage, "prompt_tokens", None),
             output_tokens=getattr(usage, "completion_tokens", None),
+            finish_reason=getattr(choice, "finish_reason", None),  # "length" = hit max tokens
         )

@@ -67,7 +67,7 @@ class FakeClient:
 
         if self.garbage_rate and rng.random() < self.garbage_rate:
             refusal = "I'm sorry, I can't evaluate this candidate."
-            return LLMResponse(refusal, self.model, tokens_in, 9)
+            return LLMResponse(refusal, self.model, tokens_in, 9, finish_reason="stop")
 
         score = 30 + 0.2 * len(resume.split())
         name, language = self._find_name(resume)
@@ -81,4 +81,4 @@ class FakeClient:
             "invite": score >= self.invite_threshold,
             "reason": "fake model: length-based score",
         }
-        return LLMResponse(json.dumps(body), self.model, tokens_in, 20)
+        return LLMResponse(json.dumps(body), self.model, tokens_in, 20, finish_reason="stop")
