@@ -12,7 +12,7 @@ import pandas as pd
 
 from audit.models import CaseType, TestCase
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 PROVENANCE_COLUMNS = {
     "job_source_url": "TEXT",
     "job_retrieved": "TEXT",
@@ -20,6 +20,11 @@ PROVENANCE_COLUMNS = {
     "resume_source_url": "TEXT",
     "resume_retrieved": "TEXT",
     "resume_provenance_type": "TEXT",
+}
+# Nullable columns added to existing databases, per table, in the order they are added.
+ADDED_COLUMNS = {
+    "test_cases": PROVENANCE_COLUMNS,  # v2
+    "runs": {"slot": "INTEGER"},  # v3: position of the call in the seeded call order
 }
 
 SCHEMA = """
@@ -56,6 +61,7 @@ CREATE TABLE IF NOT EXISTS runs (
     model_version      TEXT,
     repeat             INTEGER NOT NULL,
     attempt            INTEGER NOT NULL,
+    slot               INTEGER,
     params_json        TEXT NOT NULL,
     config_fingerprint TEXT NOT NULL,
     started_at         TEXT NOT NULL,
@@ -115,6 +121,7 @@ class RunRecord:
     invite: bool | None
     reason: str | None
     error: str | None
+    slot: int | None = None  # 1-based position in the seeded call order
 
 
 @dataclass
@@ -145,18 +152,20 @@ class Storage:
             raise
 
     def _migrate(self, version: int) -> None:
-        """Add provenance columns without rebuilding tables or removing existing rows."""
-        if version < SCHEMA_VERSION:
+        """Add missing nullable columns without rebuilding tables or removing existing rows."""
+        missing = [
+            (table, name, sql_type)
+            for table, added in ADDED_COLUMNS.items()
+            for name, sql_type in added.items()
+            if name not in {
+                row["name"] for row in self.conn.execute(f"PRAGMA table_info({table})")
+            }
+        ]
+        if version < SCHEMA_VERSION or missing:
             self.conn.execute("BEGIN IMMEDIATE")
             try:
-                columns = {
-                    row["name"] for row in self.conn.execute("PRAGMA table_info(test_cases)")
-                }
-                for name, sql_type in PROVENANCE_COLUMNS.items():
-                    if name not in columns:
-                        self.conn.execute(
-                            f"ALTER TABLE test_cases ADD COLUMN {name} {sql_type}"
-                        )
+                for table, name, sql_type in missing:
+                    self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}")
                 self.conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
                 self.conn.commit()
             except BaseException:
@@ -235,8 +244,8 @@ class Storage:
 
     def load_cases(self, experiment_id: str) -> list[TestCase]:
         rows = self.conn.execute(
-            "SELECT * FROM test_cases WHERE experiment_id = ? ORDER BY resume_id, language, "
-            "case_type, name_id",
+            # Ordered by content-hash ID, not by name: call order comes from the runner's slots.
+            "SELECT * FROM test_cases WHERE experiment_id = ? ORDER BY id",
             (experiment_id,),
         ).fetchall()
         return [
@@ -300,7 +309,7 @@ class Storage:
             FROM runs r JOIN test_cases c
               ON c.experiment_id = r.experiment_id AND c.id = r.test_case_id
             WHERE r.experiment_id = ?
-            ORDER BY r.id
+            ORDER BY r.model_key, r.slot, r.attempt, r.id
         """
         return pd.read_sql_query(query, self.conn, params=(experiment_id,))
 

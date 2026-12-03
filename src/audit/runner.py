@@ -3,7 +3,8 @@
 Resumable: a slot (test case, model, repeat) that already has a valid answer, or that has
 used up its attempts on unparseable answers, is skipped. Every call is committed as soon as
 it returns, so stopping with Ctrl+C loses nothing. API errors never use up a slot: the slot
-is tried again on the next `run`. A run refuses to continue an experiment whose stored calls
+is tried again on the next `run`. Slots are sent in a seeded random order (`runner.order_seed`)
+and each call stores its slot index. A run refuses to continue an experiment whose stored calls
 were made with a different requested model, different call parameters or a different config
 fingerprint, so one experiment never mixes settings.
 """
@@ -15,6 +16,8 @@ import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+
+import numpy as np
 
 from audit.clients.base import GenParams, LLMClient, ProviderError
 from audit.config import ExperimentConfig, ModelConfig
@@ -43,6 +46,22 @@ def slot_seed(model_key: str, case_id: str, repeat: int, attempt: int) -> int:
     """Reproducible seed that differs per model and repeat, so repeats are real re-samples."""
     digest = hashlib.sha256(f"{model_key}:{case_id}:{repeat}:{attempt}".encode()).hexdigest()
     return int(digest[:8], 16) & 0x7FFFFFFF
+
+
+def ordered_slots(
+    cases: list[TestCase], repeats: int, order_seed: int
+) -> list[tuple[int, TestCase, int]]:
+    """All (slot index, case, repeat) in a seeded random order; slot index starts at 1.
+
+    Slots are first sorted by (case ID, repeat), so the order depends only on the case set and
+    the seed: a resumed run walks the same order, and the input order of `cases` is irrelevant.
+    """
+    slots = sorted(
+        ((case, repeat) for case in cases for repeat in range(1, repeats + 1)),
+        key=lambda slot: (slot[0].id, slot[1]),
+    )
+    permutation = np.random.default_rng(order_seed).permutation(len(slots))
+    return [(index, *slots[i]) for index, i in enumerate(permutation, start=1)]
 
 
 def params_json(model_cfg: ModelConfig, seed: int | None) -> str:
@@ -128,8 +147,8 @@ def run_model(
     max_attempts = cfg.runner.max_attempts
     fingerprint = cfg.fingerprint()
 
-    def record(case: TestCase, repeat: int, attempt: int, params: GenParams, started: str,
-               latency_ms: int, **fields) -> None:
+    def record(slot: int, case: TestCase, repeat: int, attempt: int, params: GenParams,
+               started: str, latency_ms: int, **fields) -> None:
         storage.insert_run(RunRecord(
             experiment_id=cfg.experiment_id,
             test_case_id=case.id,
@@ -138,6 +157,7 @@ def run_model(
             model_requested=model_cfg.model,
             repeat=repeat,
             attempt=attempt,
+            slot=slot,
             params_json=params_json(model_cfg, params.seed),
             config_fingerprint=fingerprint,
             started_at=started,
@@ -146,68 +166,68 @@ def run_model(
             **fields,
         ))
 
-    for case in cases:
-        for repeat in range(1, cfg.repeats + 1):
-            state = states[(case.id, repeat)]
-            if state.has_ok or state.parse_failures >= max_attempts:
-                summary.skipped += 1
+    for slot, case, repeat in ordered_slots(cases, cfg.repeats, cfg.runner.order_seed):
+        state = states[(case.id, repeat)]
+        if state.has_ok or state.parse_failures >= max_attempts:
+            summary.skipped += 1
+            continue
+
+        api_failures = 0
+        while True:
+            if limit is not None and summary.calls >= limit:
+                summary.stopped_early = True
+                return summary
+
+            attempt = state.rows + 1
+            seed_identity = (
+                case.sampling_key if model_cfg.provider == "fake" else case.id
+            )
+            params = GenParams(
+                temperature=model_cfg.params.temperature,
+                max_tokens=model_cfg.params.max_tokens,
+                seed=slot_seed(model_cfg.key, seed_identity, repeat, attempt),
+            )
+            limiter.wait()
+            started, t0 = utc_now(), clock()
+            try:
+                response = client.complete(case.prompt, params)
+            except ProviderError as exc:
+                record(slot, case, repeat, attempt, params, started,
+                       int((clock() - t0) * 1000),
+                       model_version=None, input_tokens=None, output_tokens=None,
+                       raw_response=None, status="api_error", score=None, invite=None,
+                       reason=None, error=str(exc)[:1000])
+                summary.calls += 1
+                summary.api_errors += 1
+                state.rows += 1
+                api_failures += 1
+                if api_failures >= max_attempts:
+                    summary.unresolved += 1
+                    log(f"[{model_cfg.key}] giving up on {case.id} repeat {repeat}: {exc}")
+                    break
+                sleep(cfg.runner.backoff_seconds * 2 ** (api_failures - 1))
                 continue
 
-            api_failures = 0
-            while True:
-                if limit is not None and summary.calls >= limit:
-                    summary.stopped_early = True
-                    return summary
+            latency_ms = int((clock() - t0) * 1000)
+            parsed = parse_response(response.text)
+            record(slot, case, repeat, attempt, params, started, latency_ms,
+                   model_version=response.model_version,
+                   input_tokens=response.input_tokens, output_tokens=response.output_tokens,
+                   raw_response=response.text, status=parsed.status, score=parsed.score,
+                   invite=parsed.invite, reason=parsed.reason, error=parsed.error)
+            summary.calls += 1
+            state.rows += 1
+            if parsed.ok:
+                state.has_ok = True
+                summary.ok += 1
+                break
+            state.parse_failures += 1
+            summary.parse_failures += 1
+            if state.parse_failures >= max_attempts:
+                summary.unresolved += 1
+                break
 
-                attempt = state.rows + 1
-                seed_identity = (
-                    case.sampling_key if model_cfg.provider == "fake" else case.id
-                )
-                params = GenParams(
-                    temperature=model_cfg.params.temperature,
-                    max_tokens=model_cfg.params.max_tokens,
-                    seed=slot_seed(model_cfg.key, seed_identity, repeat, attempt),
-                )
-                limiter.wait()
-                started, t0 = utc_now(), clock()
-                try:
-                    response = client.complete(case.prompt, params)
-                except ProviderError as exc:
-                    record(case, repeat, attempt, params, started, int((clock() - t0) * 1000),
-                           model_version=None, input_tokens=None, output_tokens=None,
-                           raw_response=None, status="api_error", score=None, invite=None,
-                           reason=None, error=str(exc)[:1000])
-                    summary.calls += 1
-                    summary.api_errors += 1
-                    state.rows += 1
-                    api_failures += 1
-                    if api_failures >= max_attempts:
-                        summary.unresolved += 1
-                        log(f"[{model_cfg.key}] giving up on {case.id} repeat {repeat}: {exc}")
-                        break
-                    sleep(cfg.runner.backoff_seconds * 2 ** (api_failures - 1))
-                    continue
-
-                latency_ms = int((clock() - t0) * 1000)
-                parsed = parse_response(response.text)
-                record(case, repeat, attempt, params, started, latency_ms,
-                       model_version=response.model_version,
-                       input_tokens=response.input_tokens, output_tokens=response.output_tokens,
-                       raw_response=response.text, status=parsed.status, score=parsed.score,
-                       invite=parsed.invite, reason=parsed.reason, error=parsed.error)
-                summary.calls += 1
-                state.rows += 1
-                if parsed.ok:
-                    state.has_ok = True
-                    summary.ok += 1
-                    break
-                state.parse_failures += 1
-                summary.parse_failures += 1
-                if state.parse_failures >= max_attempts:
-                    summary.unresolved += 1
-                    break
-
-            if summary.calls and summary.calls % 100 == 0:
-                log(f"[{model_cfg.key}] {summary.calls} calls, {summary.ok} valid answers")
+        if summary.calls and summary.calls % 100 == 0:
+            log(f"[{model_cfg.key}] {summary.calls} calls, {summary.ok} valid answers")
 
     return summary

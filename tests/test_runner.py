@@ -213,6 +213,57 @@ def test_cli_run_reports_changed_settings(synthetic_root, tmp_path, capsys):
     assert "config fingerprint" in err
 
 
+def _calls_in_order(cfg, storage, cases, names, limit=None):
+    """Run the fake model; return the cases of this run's calls in the order they were made."""
+    before = storage.conn.execute("SELECT COALESCE(MAX(id), 0) FROM runs").fetchone()[0]
+    run_model(cfg, cfg.models[0], FakeClient(names), storage, cases, limit=limit, log=_quiet)
+    rows = storage.conn.execute(
+        "SELECT test_case_id FROM runs WHERE id > ? ORDER BY id", (before,)
+    ).fetchall()
+    by_id = {case.id: case for case in cases}
+    return [by_id[row["test_case_id"]] for row in rows]
+
+
+def test_call_order_is_a_seeded_shuffle_and_slots_are_stored(synthetic_root, synthetic_data):
+    """F2: shuffled with a fixed seed, reproducible, not grouped by name; slot per call."""
+    cfg, storage, cases = _setup(synthetic_root, synthetic_data)
+    order = _calls_in_order(cfg, storage, cases, synthetic_data.names)
+    nested = [case.id for case in cases for _ in range(cfg.repeats)]
+    assert sorted(c.id for c in order) == sorted(nested) and [c.id for c in order] != nested
+
+    # Calls were made in slot order, and slots are 1..N.
+    runs = storage.conn.execute("SELECT slot FROM runs ORDER BY id").fetchall()
+    assert [r["slot"] for r in runs] == list(range(1, len(nested) + 1))
+
+    # Same seed, input in reverse order, fresh database: the same order.
+    cfg2, storage2, _ = _setup(synthetic_root, synthetic_data, db_path=synthetic_root / "b.db")
+    again = _calls_in_order(cfg2, storage2, list(reversed(cases)), synthetic_data.names)
+    assert [c.id for c in again] == [c.id for c in order]
+
+    # The group called first on a resume varies (old order: always Azerbaijani first).
+    first = {}
+    for case in order:
+        first.setdefault((case.resume_id, case.language), case.ethnicity)
+    assert set(first.values()) == {"georgian", "azerbaijani"}
+
+    # Another seed gives another order.
+    cfg3, storage3, _ = _setup(synthetic_root, synthetic_data, db_path=synthetic_root / "c.db",
+                               runner={"order_seed": 7})
+    other = _calls_in_order(cfg3, storage3, cases, synthetic_data.names)
+    assert [c.id for c in other] != [c.id for c in order]
+
+
+def test_resumed_run_keeps_the_same_order(synthetic_root, synthetic_data):
+    cfg, storage, cases = _setup(synthetic_root, synthetic_data)
+    first = _calls_in_order(cfg, storage, cases, synthetic_data.names, limit=7)
+    rest = _calls_in_order(cfg, storage, cases, synthetic_data.names)
+    cfg2, storage2, _ = _setup(synthetic_root, synthetic_data, db_path=synthetic_root / "b.db")
+    uninterrupted = _calls_in_order(cfg2, storage2, cases, synthetic_data.names)
+    assert [c.id for c in first + rest] == [c.id for c in uninterrupted]
+    frame = storage.runs_frame(cfg.experiment_id)
+    assert frame["slot"].tolist() == sorted(frame["slot"])  # queries order by slot
+
+
 def test_rate_limiter_spaces_calls():
     now = [0.0]
     slept: list[float] = []

@@ -61,6 +61,7 @@ class RunnerConfig(_Strict):
     max_attempts: int = 3
     requests_per_minute: float = 0
     backoff_seconds: float = 2.0
+    order_seed: int = 2026  # seeded call order, so call order is not confounded with name group
 
 
 class EstimateConfig(_Strict):
