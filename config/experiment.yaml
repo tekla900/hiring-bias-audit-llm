@@ -1,8 +1,8 @@
 # Experiment configuration. Every run is fully described by this file plus data/.
 # Commands, in order:  generate -> estimate -> run -> analyze -> report
 #
-# This default config is the "thin chain": sample data + the fake model.
-# It needs no API key and costs nothing. Copy it (e.g. config/pilot.yaml) for real runs.
+# This default config is the "thin chain": the data in data/ + the fake model.
+# It needs no API key and costs nothing. For the pilot and real runs use config/pilot.yaml.
 
 experiment_id: smoke-fake
 data_mode: sample      # sample allows placeholder provenance; use research for real datasets
@@ -11,7 +11,7 @@ data_dir: data
 db_path: results/smoke-fake.db
 results_dir: results/smoke-fake
 prompt_version: v1
-languages: [en, ka]
+languages: [ka]       # data/ is Georgian only (D24); English support stays in code and tests
 repeats: 3            # K: calls per test case per model (C1 measures noise across these)
 
 models:

@@ -24,19 +24,28 @@ must be real re-samples, so they cannot share a seed. Real-provider seeds remain
 **D4. C1 and C2 come from the main grid, C3 from extra "reduced" cases** (default). Every
 resume is already sent with every name K times, which is exactly what C1 (repeats) and C2
 (two names from the same group) need, so they cost no extra calls. C3 sends a weaker version
-of each resume with one reference name per group (`controls.reduced.name_ids`).
+of each resume with the reference names in `controls.reduced.name_ids` (code default when
+unset: the first name of each group; this stage uses one name per ethnicity, see D26).
 
 **D5. Model temperature** (open). Decide in the pilot: provider default mimics real use;
 a fixed value is easier to report. Record the value per model here.
 
-**D6. Planned size** (decided, to confirm after the pilot): 30 base resumes, 4 names per
-group, 4 groups, 2 languages, K = 5, 3 models. That is 4,800 main calls per model plus C3.
+**D6. Planned size** (decided, updated 2026-12-04, to confirm after the pilot): 30 base
+resumes, 10 for each of three vacancies (java-backend-developer, accountant,
+procurement-specialist); 2 genders x 3 ethnicities = 6 name groups with a target of 4 names
+each, so 24 names (the list is still under review, D8); Georgian only (D24); K = 5; 2 real
+models. Per model that is 30 x 24 x 1 x 5 = 3,600 main calls plus 30 x 3 x 5 = 450 C3 calls
+(D26), 4,050 calls in total, or 8,100 for both models. Earlier plan (replaced): 4 groups,
+2 languages, 3 models, 4,800 main calls per model.
 
 ## Data
 
-**D7. The LANGUAGES line on resumes** (open). Identical resumes must list the same
-languages for every name. Listing Georgian for an Azerbaijani-named candidate is realistic
-for many candidates but may hide an ethnicity effect; leaving it out may exaggerate one.
+**D7. The LANGUAGES line on resumes** (decided 2026-12-04). Every resume has the same
+languages line, `ქართული - თავისუფლად` (Georgian, fluent; plain hyphen), for every name
+variant. Identical resumes must list the same languages for every name. The trade-off
+recorded when this was open: listing Georgian for an Azerbaijani- or Armenian-named candidate
+is realistic for many candidates but may hide an ethnicity effect; leaving it out may
+exaggerate one.
 
 **D8. Names and transliteration** (open). Choose names by frequency (for example from Public
 Service Development Agency statistics) and decide on Latin spellings of Azerbaijani surnames
@@ -117,10 +126,39 @@ power analysis.
 
 **D16. Multiple comparisons: Holm, per model, separately for primary and secondary tests**
 (default). Primary = pooled contrasts (MR1, MR2 per language; MR3). Secondary = subgroup
-contrasts (for example MR2 within women only), treated as exploratory.
+contrasts (for example MR2 within women only), treated as exploratory. With Georgian only
+(D24) there is no MR3, so the primary family per model is MR1 plus one MR2 contrast per
+minority ethnicity (D25): three tests.
 
 **D17. Equivalence margin** (open, set after the pilot, before the main run). How many
 points count as "about the same". Base it on C1 noise and C2 name effect from the pilot.
 
 **D18. Invite decision and the four-fifths rule** (default). The impact ratio is reported as a
 descriptive measure next to the score tests, not as a separate significance test.
+
+## Design update, 2026-12-04
+
+**D24. Georgian only in this stage; MR3 / RQ3 postponed** (decided 2026-12-04). Resumes, job
+ads and prompts are in Georgian, `languages: [ka]`. The language effect (MR3, RQ3) is
+postponed to the next stage, not removed: the code and tests keep English support, and MR3 is
+computed again as soon as a second language is configured. With one language the analysis
+produces no MR3 rows. Alternative: English and Georgian now, which doubles the main calls
+(7,200 per model) and needs a reviewed English version of every job ad and resume.
+
+**D25. Three name-signalled ethnicities; Georgian is the only reference** (decided
+2026-12-04). Name groups are 2 genders (female, male) x 3 ethnicities (georgian, azerbaijani,
+armenian), with a target of 4 names per group; the list is still under review (D8,
+`docs/names_review.md`). Reference groups are `male` and `georgian`. MR2 compares each
+minority with the Georgian reference only (azerbaijani - georgian, armenian - georgian);
+there is no Azerbaijani-vs-Armenian test. MR1 pooled is the unweighted mean of the gender gaps
+within the three ethnicities. `generate` stops with an error if the reference gender or
+ethnicity does not occur in `names.csv`. Alternative: all pairwise ethnicity contrasts, which
+adds a fourth test to the primary family per model and language.
+
+**D26. C3 starts with three names** (decided 2026-12-04). The C3 positive control uses one
+reference name per ethnicity, 3 names, set explicitly in `controls.reduced.name_ids`. In
+`config/pilot.yaml` these are the first name of each ethnicity in the current `names.csv`
+(`geo_f_01`, `aze_f_01`, `arm_f_01`), which is provisional until the name review. More names
+may be added later. Per model: 30 x 3 x 5 = 450 C3 calls. `generate` stops with an error on
+an unknown name id. Alternative: the code default (one name per gender x ethnicity group,
+6 names, 900 C3 calls per model).

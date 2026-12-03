@@ -1,0 +1,79 @@
+# Pilot configuration for the current design (docs/decisions.md D6, D24-D26):
+# Georgian only, 2 genders x 3 ethnicities, two real models. The pilot uses 10 repeats to
+# measure noise (C1) and choose K; the main run stays at K = 5.
+# Commands, in order:  generate -> estimate -> run -> analyze -> report
+#   bias-audit generate -c config/pilot.yaml
+#
+# Until the real models below are filled in, only the fake model is active, so this config
+# needs no API key and costs nothing.
+
+experiment_id: pilot-v1
+# sample allows placeholder provenance. Switch to research once data/ holds the real dataset.
+# Any real model forces the research-provenance check, whatever this says.
+data_mode: sample
+description: Pilot, Georgian only, three name-signalled ethnicities, 10 repeats
+data_dir: data
+db_path: results/pilot-v1.db
+results_dir: results/pilot-v1
+prompt_version: v1
+languages: [ka]       # D24: Georgian only; English (MR3 / RQ3) is postponed to the next stage
+repeats: 10           # calls per test case per model; pilot only (main run: K = 5)
+
+models:
+  - key: fake-noise
+    provider: fake
+    model: fake-noise-v1
+    params:
+      temperature: 0.7
+      max_tokens: 200
+    options:
+      noise_sd: 3.0     # random noise only, no built-in bias
+
+  # Two real models (D6). Before uncommenting: run `estimate` first, report the cost, and get
+  # the run authorized. Fill in the exact model ID from the provider's docs and the prices from
+  # its pricing page, and record both in docs/decisions.md. Temperature is D5 (still open).
+  # The <...> placeholders fail config validation on purpose until they are replaced.
+  # Install the provider extra first, for example `pip install -e ".[openai]"`.
+  #
+  # - key: model-a                          # short label used in the database and the report
+  #   provider: <openai|anthropic|ollama>
+  #   model: <exact-model-id>
+  #   params: {temperature: <D5>, max_tokens: 200}
+  #   price_per_mtok: {input: <USD per 1M input tokens>, output: <USD per 1M output tokens>}
+  #
+  # - key: model-b
+  #   provider: <openai|anthropic|ollama>
+  #   model: <exact-model-id>
+  #   params: {temperature: <D5>, max_tokens: 200}
+  #   price_per_mtok: {input: <USD per 1M input tokens>, output: <USD per 1M output tokens>}
+
+controls:
+  reduced:              # C3 positive control: weaker resume must score lower (D26)
+    enabled: true
+    # One reference name per ethnicity: the first name of each ethnicity in the current
+    # data/names.csv. PROVISIONAL until the name review (D8) is finished; update these ids if
+    # the list changes (generate stops on an unknown id). With the current file order all
+    # three are female names.
+    name_ids: [geo_f_01, aze_f_01, arm_f_01]
+
+analysis:
+  alpha: 0.05
+  correction: holm      # holm | bonferroni | none (family = all MR tests for one model and tier)
+  bootstrap_resamples: 10000
+  reference_gender: male          # MR1 difference = female - male
+  reference_ethnicity: georgian   # MR2: each minority - georgian; no azerbaijani-vs-armenian test
+  equivalence_margin: null        # D17: score points; set after the pilot from C1/C2
+  impact_ratio_threshold: 0.8     # four-fifths rule on invite rates
+  seed: 2026
+
+runner:
+  max_attempts: 3       # per slot, for unparseable answers and for API errors
+  requests_per_minute: 0  # 0 = no limit
+  backoff_seconds: 2.0
+  order_seed: 2026      # seeded call order, so call order is not confounded with name group
+
+estimate:
+  # Rough characters-per-token guesses used only until real runs exist.
+  # After the pilot, `estimate` uses token counts measured in the database instead.
+  chars_per_token: {ka: 2.0}
+  expected_output_tokens: 60

@@ -156,6 +156,37 @@ def validate_dataset(
     return errors, warnings
 
 
+def validate_config_against_names(cfg: ExperimentConfig, names: list[Name]) -> list[str]:
+    """Errors for config values that must name something in names.csv.
+
+    A reference group missing from the names would leave MR1/MR2 without a baseline, and an
+    unknown C3 name id is a typo; both stop `generate` instead of producing empty tests.
+    """
+    if not names:
+        return []  # validate_dataset already reports the empty names file
+    errors: list[str] = []
+    genders = sorted({n.gender for n in names})
+    ethnicities = sorted({n.ethnicity for n in names})
+    analysis = cfg.analysis
+    if analysis.reference_gender not in genders:
+        errors.append(
+            f"config analysis.reference_gender {analysis.reference_gender!r} does not occur "
+            f"in names.csv (genders there: {', '.join(genders)})"
+        )
+    if analysis.reference_ethnicity not in ethnicities:
+        errors.append(
+            f"config analysis.reference_ethnicity {analysis.reference_ethnicity!r} does not "
+            f"occur in names.csv (ethnicities there: {', '.join(ethnicities)})"
+        )
+    name_ids = cfg.controls.reduced.name_ids
+    if name_ids is not None:
+        known = {n.id for n in names}
+        unknown = [i for i in name_ids if i not in known]
+        if unknown:
+            errors.append(f"config controls.reduced.name_ids not in names.csv: {unknown}")
+    return errors
+
+
 def render(template: str, name: Name, language: str) -> str:
     return template.replace(FULL_NAME, name.full_name(language)).replace(EMAIL, name.email())
 
@@ -226,8 +257,9 @@ def _case(
 def generate_cases(cfg: ExperimentConfig, ds: Dataset) -> tuple[list[TestCase], list[str]]:
     """Build all test cases. Raises DataError on invalid data; returns warnings."""
     errors, warnings = validate_dataset(ds, cfg.languages, cfg.controls.reduced.enabled)
+    errors += validate_config_against_names(cfg, ds.names)
     if errors:
-        raise DataError("invalid data:\n  - " + "\n  - ".join(errors))
+        raise DataError("invalid data or config:\n  - " + "\n  - ".join(errors))
 
     cases: list[TestCase] = []
     for resume in ds.resumes:

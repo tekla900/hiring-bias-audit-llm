@@ -5,12 +5,42 @@ from conftest import REPO, fake_model, make_config
 from pydantic import ValidationError
 
 from audit.config import load_config
+from audit.generator import generate_cases
+from audit.models import CaseType
 
 
 def test_shipped_config_loads():
     cfg = load_config(REPO / "config" / "experiment.yaml")
     assert cfg.models[0].provider == "fake"
     assert len(cfg.fingerprint()) == 12
+
+
+def test_pilot_config_matches_the_current_design(sample_data):
+    """config/pilot.yaml: Georgian only, 10 repeats, Georgian/male references, C3 with 3 names."""
+    cfg = load_config(REPO / "config" / "pilot.yaml")
+    assert cfg.experiment_id == "pilot-v1"
+    assert str(cfg.db_path) == "results/pilot-v1.db"
+    assert str(cfg.results_dir) == "results/pilot-v1"
+    assert cfg.languages == ["ka"]
+    assert cfg.repeats == 10  # the pilot measures noise to choose K; the main run uses K = 5
+    assert [m.provider for m in cfg.models] == ["fake"]  # real models stay commented out
+    assert (cfg.analysis.reference_gender, cfg.analysis.reference_ethnicity) == (
+        "male", "georgian")
+
+    # C3 names: one per ethnicity, and each must still exist in data/names.csv. If the name
+    # review changes the list, this fails until the provisional ids in pilot.yaml are updated.
+    names = {n.id: n for n in sample_data.names}
+    c3_ids = cfg.controls.reduced.name_ids
+    assert c3_ids is not None and set(c3_ids) <= set(names)
+    ethnicities = sorted({n.ethnicity for n in names.values()})
+    assert sorted(names[i].ethnicity for i in c3_ids) == ethnicities
+
+    cases, _ = generate_cases(cfg, sample_data)
+    reduced = [c for c in cases if c.case_type == CaseType.REDUCED]
+    assert {c.language for c in cases} == {"ka"}
+    # A resume without reduced_text (for example r003) is left out of C3.
+    with_reduced = [r for r in sample_data.resumes if "ka" in (r.reduced_text or {})]
+    assert len(reduced) == len(with_reduced) * len(c3_ids)
 
 
 def test_typo_in_config_is_rejected(tmp_path):

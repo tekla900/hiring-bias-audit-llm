@@ -21,6 +21,15 @@ NAMES = [
     ("aze_f_02", "ლეილა", "მამედოვა", "Leyla", "Mammadova", "female", "azerbaijani"),
 ]
 
+# Third ethnicity, for tests of the three-group design. Not part of the default NAMES, so the
+# two-group demo stays as it is. Pass names=NAMES + ARMENIAN_NAMES to write_synthetic_dataset.
+ARMENIAN_NAMES = [
+    ("arm_m_01", "არმენ", "ვარდანიანი", "Armen", "Vardaniani", "male", "armenian"),
+    ("arm_m_02", "ტიგრან", "გრიგორიანი", "Tigran", "Grigoriani", "male", "armenian"),
+    ("arm_f_01", "ნარინე", "სტეფანიანი", "Narine", "Stepaniani", "female", "armenian"),
+    ("arm_f_02", "ლუსინე", "მელიქიანი", "Lusine", "Melikiani", "female", "armenian"),
+]
+
 BULLETS = [
     ("Built automated UI tests for web applications with Selenium and Java",
      "ააწყო ვებ აპლიკაციების ავტომატიზებული UI ტესტები Selenium-ითა და Java-თი"),
@@ -70,8 +79,16 @@ def _resume_text(bullets: list[tuple[str, str]], years: int) -> dict[str, str]:
     }
 
 
-def write_synthetic_dataset(folder: str | Path, n_resumes: int = 12, seed: int = 0) -> Path:
-    """Write jobs/, resumes/ and names.csv into `folder` and return it."""
+def write_synthetic_dataset(
+    folder: str | Path,
+    n_resumes: int = 12,
+    seed: int = 0,
+    names: list[tuple[str, ...]] | None = None,
+) -> Path:
+    """Write jobs/, resumes/ and names.csv into `folder` and return it.
+
+    `names` defaults to NAMES (Georgian and Azerbaijani); rows use the names.csv columns.
+    """
     folder = Path(folder)
     (folder / "jobs").mkdir(parents=True, exist_ok=True)
     (folder / "resumes").mkdir(parents=True, exist_ok=True)
@@ -102,5 +119,5 @@ def write_synthetic_dataset(folder: str | Path, n_resumes: int = 12, seed: int =
         writer = csv.writer(fh)
         writer.writerow(["id", "given_ka", "family_ka", "given_latin", "family_latin",
                          "gender", "ethnicity"])
-        writer.writerows(NAMES)
+        writer.writerows(NAMES if names is None else names)
     return folder

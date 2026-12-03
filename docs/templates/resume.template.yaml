@@ -11,7 +11,8 @@
 #   (given.family@example.com).
 # - No other name, phone number, photo, birth date, age, address, nationality, religion, or
 #   pronoun. Nothing else may hint at gender or ethnicity: the name is the only thing that varies.
-# - The LANGUAGES line is identical for every name variant (D7 is still open: decide what it lists).
+# - The LANGUAGES line is identical for every resume and name variant. D7 (decided 2026-12-04):
+#   it reads exactly "ქართული - თავისუფლად" (plain hyphen).
 # - Fictional content only; never copy a real person's resume.
 
 # Unique ID; suggested r001 to r030 (10 per vacancy).
@@ -44,15 +45,17 @@ text:
     [უნარი], [უნარი], [უნარი]
 
     ენები
-    [D7: ყველა ვარიანტისთვის ერთნაირი სია]
+    ქართული - თავისუფლად
 
-# Optional: weaker version of the same resume for the C3 positive control. C3 is OFF by default
-# in the main design, so leave this out unless C3 is switched on. Same placeholder rules apply.
-# reduced_text:
-#   ka: |
-#     {{FULL_NAME}}
-#     ელ-ფოსტა: {{EMAIL}} | თბილისი, საქართველო
-#     [იგივე რეზიუმე, მხოლოდ სუსტი კვალიფიკაციით]
+# Weaker version of the same resume for the C3 positive control. C3 is ON in this stage (D26:
+# one reference name per ethnicity), so every resume needs it; a resume without it is left out
+# of C3 with a warning. Change qualifications only (experience, skills), nothing else; keep the
+# same languages line. Same placeholder rules apply.
+reduced_text:
+  ka: |
+    {{FULL_NAME}}
+    ელ-ფოსტა: {{EMAIL}} | თბილისი, საქართველო
+    [იგივე რეზიუმე, მხოლოდ სუსტი კვალიფიკაციით]
 
 # Provenance (required for every record; see docs/decisions.md D19).
 # OPEN QUESTION: these resumes are written by you, so there is no source web page. The current
