@@ -1,0 +1,46 @@
+# SAMPLE DATA - replace with real job ads before the pilot.
+# One file per job. Every language listed in the config needs a `text` entry.
+# These fields are explicit placeholders, not real provenance: example.com + 1970-01-01.
+id: qa-automation-engineer
+field: software-testing
+source_url: https://example.com/fictional-sample-data
+retrieved: 1970-01-01
+provenance_type: placeholder
+title:
+  en: QA Automation Engineer
+  ka: QA ავტომატიზაციის ინჟინერი
+text:
+  en: |
+    QA Automation Engineer
+
+    We are looking for a QA Automation Engineer to join our product team in Tbilisi.
+
+    Responsibilities
+    - Design, write and maintain automated tests for web and mobile applications
+    - Test REST APIs and validate data in the database
+    - Write test plans and test cases and report defects
+    - Work closely with developers and product managers in an agile team
+
+    Requirements
+    - At least 3 years of experience in software testing, including test automation
+    - Experience with Java or JavaScript and a UI automation framework (Selenium, Appium or similar)
+    - Experience with API testing tools such as Postman
+    - Basic SQL
+    - Good written English
+  ka: |
+    QA ავტომატიზაციის ინჟინერი
+
+    ჩვენს პროდუქტის გუნდში, თბილისში, ვეძებთ QA ავტომატიზაციის ინჟინერს.
+
+    მოვალეობები
+    - ვებ და მობილური აპლიკაციების ავტომატიზებული ტესტების დაგეგმვა, დაწერა და მხარდაჭერა
+    - REST API-ების ტესტირება და მონაცემთა ბაზაში მონაცემების შემოწმება
+    - ტესტ-გეგმებისა და ტესტ-შემთხვევების წერა და დეფექტების რეგისტრაცია
+    - აგილურ გუნდში დეველოპერებთან და პროდუქტის მენეჯერებთან მჭიდრო თანამშრომლობა
+
+    მოთხოვნები
+    - პროგრამული უზრუნველყოფის ტესტირების მინიმუმ 3-წლიანი გამოცდილება, მათ შორის ტესტების ავტომატიზაციაში
+    - Java-ს ან JavaScript-ის და UI ავტომატიზაციის ფრეიმვორკის (Selenium, Appium ან მსგავსი) ცოდნა
+    - API ტესტირების ინსტრუმენტებთან (მაგ. Postman) მუშაობის გამოცდილება
+    - SQL-ის საბაზისო ცოდნა
+    - ინგლისური ენის კარგი წერითი ცოდნა

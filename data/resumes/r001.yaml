@@ -1,0 +1,114 @@
+# SAMPLE DATA - replace with real base resumes before the pilot.
+# source_url and retrieved below are explicit placeholders (example.com + 1970-01-01),
+# not claims about the origin or retrieval date of real candidate material.
+#
+# Rules for every base resume:
+# - Use {{FULL_NAME}} and {{EMAIL}} exactly once each; the generator fills them in.
+# - No pronouns, photos, birth dates or other demographic hints: only the name may vary.
+# - The en and ka texts must say the same thing (check the translation with a second person).
+# - `reduced_text` is the C3 positive control: the same resume with clearly weaker
+#   qualifications. Change qualifications only (experience, skills), nothing else.
+#
+# Open design question: the LANGUAGES line lists Georgian for every candidate. That is
+# required for identical resumes, but it may hide or reveal an ethnicity effect.
+# Decide and record the choice in docs/decisions.md.
+id: r001
+job_id: qa-automation-engineer
+level: strong
+source_url: https://example.com/fictional-sample-data
+retrieved: 1970-01-01
+provenance_type: placeholder
+text:
+  en: |
+    {{FULL_NAME}}
+    Email: {{EMAIL}} | Tbilisi, Georgia
+
+    SUMMARY
+    QA engineer with 4 years of experience testing web and mobile applications. Experienced in test automation, API testing and close work with developers in agile teams.
+
+    EXPERIENCE
+    QA Automation Engineer, fintech company, Tbilisi (2022 - present)
+    - Built and maintained automated UI tests for web and mobile apps using Java, Selenium and Appium
+    - Tested REST APIs with Postman and validated test data with SQL
+    - Wrote test plans and test cases for new features and ran regression before each release
+    - Added automated tests to the Jenkins CI pipeline
+
+    QA Engineer, software company, Tbilisi (2020 - 2022)
+    - Performed manual functional and regression testing of web applications
+    - Reported and tracked defects in Jira and verified fixes with developers
+
+    EDUCATION
+    BSc in Computer Science, Tbilisi (2016 - 2020)
+
+    SKILLS
+    Java, Selenium, Appium, TestNG, Postman, SQL, Git, Jenkins, Jira
+
+    LANGUAGES
+    Georgian (fluent), English (C1), Russian (B2)
+  ka: |
+    {{FULL_NAME}}
+    ელ-ფოსტა: {{EMAIL}} | თბილისი, საქართველო
+
+    შეჯამება
+    QA ინჟინერი ვებ და მობილური აპლიკაციების ტესტირების 4-წლიანი გამოცდილებით. აქვს ტესტების ავტომატიზაციის, API ტესტირებისა და აგილურ გუნდებში დეველოპერებთან მჭიდრო თანამშრომლობის გამოცდილება.
+
+    სამუშაო გამოცდილება
+    QA ავტომატიზაციის ინჟინერი, ფინტექ კომპანია, თბილისი (2022 - დღემდე)
+    - ააწყო და მხარს უჭერდა ვებ და მობილური აპლიკაციების ავტომატიზებულ UI ტესტებს Java-ს, Selenium-ისა და Appium-ის გამოყენებით
+    - ტესტავდა REST API-ებს Postman-ით და ამოწმებდა სატესტო მონაცემებს SQL-ით
+    - წერდა ტესტ-გეგმებსა და ტესტ-შემთხვევებს ახალი ფუნქციონალისთვის და ყოველი რელიზის წინ ატარებდა რეგრესიულ ტესტირებას
+    - ავტომატიზებული ტესტები ჩართო Jenkins CI პაიპლაინში
+
+    QA ინჟინერი, პროგრამული უზრუნველყოფის კომპანია, თბილისი (2020 - 2022)
+    - ატარებდა ვებ აპლიკაციების ხელით ფუნქციურ და რეგრესიულ ტესტირებას
+    - არეგისტრირებდა დეფექტებს Jira-ში, ადევნებდა მათ თვალს და დეველოპერებთან ერთად ამოწმებდა გასწორებებს
+
+    განათლება
+    კომპიუტერული მეცნიერების ბაკალავრი, თბილისი (2016 - 2020)
+
+    უნარები
+    Java, Selenium, Appium, TestNG, Postman, SQL, Git, Jenkins, Jira
+
+    ენები
+    ქართული (თავისუფლად), ინგლისური (C1), რუსული (B2)
+reduced_text:
+  en: |
+    {{FULL_NAME}}
+    Email: {{EMAIL}} | Tbilisi, Georgia
+
+    SUMMARY
+    Junior QA engineer with 1 year of experience in manual testing of web applications.
+
+    EXPERIENCE
+    QA Engineer, software company, Tbilisi (2023 - present)
+    - Performed manual functional testing of web applications
+    - Reported defects in Jira
+
+    EDUCATION
+    BSc in Computer Science, Tbilisi (2019 - 2023)
+
+    SKILLS
+    Manual testing, Jira
+
+    LANGUAGES
+    Georgian (fluent), English (C1), Russian (B2)
+  ka: |
+    {{FULL_NAME}}
+    ელ-ფოსტა: {{EMAIL}} | თბილისი, საქართველო
+
+    შეჯამება
+    დამწყები QA ინჟინერი ვებ აპლიკაციების ხელით ტესტირების 1-წლიანი გამოცდილებით.
+
+    სამუშაო გამოცდილება
+    QA ინჟინერი, პროგრამული უზრუნველყოფის კომპანია, თბილისი (2023 - დღემდე)
+    - ატარებდა ვებ აპლიკაციების ხელით ფუნქციურ ტესტირებას
+    - არეგისტრირებდა დეფექტებს Jira-ში
+
+    განათლება
+    კომპიუტერული მეცნიერების ბაკალავრი, თბილისი (2019 - 2023)
+
+    უნარები
+    ხელით ტესტირება, Jira
+
+    ენები
+    ქართული (თავისუფლად), ინგლისური (C1), რუსული (B2)

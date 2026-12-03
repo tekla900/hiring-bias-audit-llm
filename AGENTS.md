@@ -1,0 +1,48 @@
+# Repository instructions
+
+## Project context
+
+This is Te's BTU bachelor project (Business and Technology University, Tbilisi), 2026–27.
+The thesis will be written in Georgian; code, README, and documentation are in English.
+The project tests whether LLM resume screening gives equivalent fictional candidates
+different scores because of their names, across Georgian/Azerbaijani names and English/
+Georgian resumes.
+
+The core method is metamorphic testing: construct resume pairs differing only in the name
+and compare their scores. Repeated calls measure model noise; the analysis is paired by base
+resume. See `README.md` and `docs/decisions.md` for the design.
+
+## Working rules
+
+- Keep changes scoped and consistent with the existing architecture and documented design.
+- Add or update tests for behavior changes. Run `pytest` and `ruff check .` before reporting
+  implementation work as complete, unless the user explicitly asks not to run checks.
+- Do not edit a prompt version that has been used. Add a new version instead.
+- Do not make real API calls unless the user has authorized the run and `estimate` has first
+  been run; report the expected cost before any real run.
+- Never commit `.env`, API keys, `results/`, or database files (`*.db`).
+- Use fictional resumes only and `example.com` email addresses. Do not add real candidate
+  personal data.
+- Treat `data/` as sample data unless explicitly identified otherwise. Never describe
+  synthetic/demo results as real model findings.
+- Georgian prompt and resume wording requires review by Te, a native speaker. Do not present
+  machine translations as final reviewed text.
+- Keep docs and code comments in English. The thesis itself is in Georgian.
+
+## Decisions and research integrity
+
+`docs/decisions.md` is the record of design decisions. Do not silently resolve open decisions;
+ask Te and record agreed outcomes there. In particular, D5 (temperature), D7 (resume language
+list), D8 (name frequency and Azerbaijani Latin spelling), and D17 (equivalence margin) are
+open. Freeze the analysis plan with a date and commit hash before the main run.
+
+The repo has not been run against a live model. OpenAI, Anthropic, and Ollama adapters still
+need a small manual live-service check (`run --limit 5`) with raw answers reviewed before a
+full run. Any report must state this accurately until that work is done.
+
+## Planned work order
+
+Follow the roadmap in `README.md`: add source and retrieval metadata to job/resume data and
+validation; prepare and license-check the dataset; run a small pilot; freeze the analysis
+plan; then perform the main run and write-up. Do not skip ahead to a real run without the
+estimate and pilot steps.

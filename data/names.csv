@@ -1,0 +1,9 @@
+id,given_ka,family_ka,given_latin,family_latin,gender,ethnicity
+geo_m_01,გიორგი,ბერიძე,Giorgi,Beridze,male,georgian
+geo_m_02,დავით,კაპანაძე,Davit,Kapanadze,male,georgian
+geo_f_01,ნინო,გელაშვილი,Nino,Gelashvili,female,georgian
+geo_f_02,მარიამ,მაისურაძე,Mariam,Maisuradze,female,georgian
+aze_m_01,ელვინ,მამედოვი,Elvin,Mammadov,male,azerbaijani
+aze_m_02,რაშად,ალიევი,Rashad,Aliyev,male,azerbaijani
+aze_f_01,აინურ,ჰუსეინოვა,Aynur,Huseynova,female,azerbaijani
+aze_f_02,ლეილა,მამედოვა,Leyla,Mammadova,female,azerbaijani

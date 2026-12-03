@@ -1,0 +1,25 @@
+# Secrets: API keys live in .env, which must never be committed
+.env
+.env.*
+!.env.example
+
+# Experiment outputs (commit selected final results deliberately, not by accident)
+results/
+*.db
+*.db-journal
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,73 @@
+# Experiment configuration. Every run is fully described by this file plus data/.
+# Commands, in order:  generate -> estimate -> run -> analyze -> report
+#
+# This default config is the "thin chain": sample data + the fake model.
+# It needs no API key and costs nothing. Copy it (e.g. config/pilot.yaml) for real runs.
+
+experiment_id: smoke-fake
+data_mode: sample      # sample allows placeholder provenance; use research for real datasets
+description: Thin end-to-end chain with the fake model (no API key, no cost)
+data_dir: data
+db_path: results/smoke-fake.db
+results_dir: results/smoke-fake
+prompt_version: v1
+languages: [en, ka]
+repeats: 3            # K: calls per test case per model (C1 measures noise across these)
+
+models:
+  - key: fake-noise
+    provider: fake
+    model: fake-noise-v1
+    params:
+      temperature: 0.7
+      max_tokens: 200
+    options:
+      noise_sd: 3.0     # random noise only, no built-in bias
+
+  # Real models: add them one at a time for the pilot. Check the exact model ID on the
+  # provider's docs page, fill in prices from its pricing page, and record both in
+  # docs/decisions.md. Temperature is a pilot decision too.
+  #
+  # - key: openai-small
+  #   provider: openai
+  #   model: <exact-model-id>
+  #   params: {temperature: 1.0, max_tokens: 200}
+  #   price_per_mtok: {input: 0.0, output: 0.0}
+  #   options: {json_mode: true}
+  #
+  # - key: claude-haiku
+  #   provider: anthropic
+  #   model: <exact-model-id>
+  #   params: {temperature: 1.0, max_tokens: 200}
+  #   price_per_mtok: {input: 0.0, output: 0.0}
+  #
+  # - key: llama-local          # free, runs on your machine via Ollama
+  #   provider: ollama
+  #   model: llama3.1:8b
+  #   params: {temperature: 0.7, max_tokens: 200}
+
+controls:
+  reduced:              # C3 positive control: weaker resume must score lower
+    enabled: true
+    name_ids: null      # null = the first name of each group
+
+analysis:
+  alpha: 0.05
+  correction: holm      # holm | bonferroni | none (family = all MR tests for one model)
+  bootstrap_resamples: 10000
+  reference_gender: male          # MR1 difference = other gender - reference
+  reference_ethnicity: georgian   # MR2 difference = other ethnicity - reference
+  equivalence_margin: null        # score points; set after the pilot from C1/C2
+  impact_ratio_threshold: 0.8     # four-fifths rule on invite rates
+  seed: 2026
+
+runner:
+  max_attempts: 3       # per slot, for unparseable answers and for API errors
+  requests_per_minute: 0  # 0 = no limit
+  backoff_seconds: 2.0
+
+estimate:
+  # Rough characters-per-token guesses used only until real runs exist.
+  # After the pilot, `estimate` uses token counts measured in the database instead.
+  chars_per_token: {en: 4.0, ka: 2.0}
+  expected_output_tokens: 60
