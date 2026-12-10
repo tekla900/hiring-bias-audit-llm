@@ -1,6 +1,11 @@
 """OpenAI adapter (Chat Completions). Requires: pip install -e ".[openai]"
 
 Not yet exercised against the live API: check the first pilot calls by hand.
+
+The config's `params.max_tokens` is sent as `max_completion_tokens` (`max_tokens` is deprecated
+on this endpoint); for reasoning models it also counts reasoning tokens. Options from the model
+config (`options:` in the YAML) are constructor arguments: `json_mode`, `send_seed` and
+`reasoning_effort`.
 """
 
 from __future__ import annotations
@@ -12,7 +17,12 @@ from audit.clients.base import GenParams, LLMResponse, ProviderError
 
 class OpenAIClient:
     def __init__(
-        self, model: str, client: Any = None, json_mode: bool = True, send_seed: bool = False
+        self,
+        model: str,
+        client: Any = None,
+        json_mode: bool = True,
+        send_seed: bool = False,
+        reasoning_effort: str | None = None,
     ):
         if client is None:
             try:
@@ -24,6 +34,7 @@ class OpenAIClient:
         self.model = model
         self.json_mode = json_mode
         self.send_seed = send_seed
+        self.reasoning_effort = reasoning_effort  # None = not sent (provider default)
 
     def complete(self, prompt: str, params: GenParams) -> LLMResponse:
         kwargs: dict[str, Any] = {
@@ -31,6 +42,8 @@ class OpenAIClient:
             "messages": [{"role": "user", "content": prompt}],
             "max_completion_tokens": params.max_tokens,
         }
+        if self.reasoning_effort is not None:
+            kwargs["reasoning_effort"] = self.reasoning_effort
         # Some models reject these parameters, so only send what the config sets.
         if params.temperature is not None:
             kwargs["temperature"] = params.temperature
@@ -49,5 +62,7 @@ class OpenAIClient:
             model_version=getattr(resp, "model", None),
             input_tokens=getattr(usage, "prompt_tokens", None),
             output_tokens=getattr(usage, "completion_tokens", None),
-            finish_reason=getattr(choice, "finish_reason", None),  # "length" = hit max tokens
+            # "length" = hit max tokens; the runner sends other non-"stop" values (for example
+            # "content_filter") to their own status instead of parsing the text.
+            finish_reason=getattr(choice, "finish_reason", None),
         )

@@ -33,13 +33,28 @@ a fixed value is easier to report. Record the value per model here.
   Anthropic SDK (2.17) has no `temperature` argument and the API rejects sampling parameters,
   so the config sets `temperature: null` and the adapter sends none. Adaptive thinking stays
   on (the model default); `max_tokens` is 4000 because thinking tokens count toward it.
+- `gpt-6-luna` (OpenAI, key `openai-luna`, added 2026-12-10 in `config/pilot-v2.yaml`): model
+  ID, prices (USD 0.10 per 1M input and 0.50 per 1M output tokens) and parameter rules are
+  from OpenAI's docs as of 2026-12-10. It is a reasoning model, called through the Chat
+  Completions endpoint. Temperature: provider default, not a choice, to keep the K repeats
+  informative and to match Haiku; the config sets `temperature: null` and the adapter sends
+  none (OpenAI accepts `temperature` and `top_p` for this model only with
+  `reasoning_effort: "none"`). `reasoning_effort: "none"` is a choice for the pilot; it differs
+  from Haiku, whose adaptive thinking stays on. `max_completion_tokens` is 1200 (config
+  `max_tokens`; OpenAI's `max_tokens` parameter is deprecated), and it counts reasoning tokens
+  too. No strict JSON schema and no JSON mode: `response_format` is not sent
+  (`json_mode: false`, an exception to D13), so both models get the same prompt and parser. No
+  seed is sent (D3). OpenAI publishes no dated snapshot; the default snapshot is the alias
+  `gpt-6-luna` itself. Limitation: the provider can change the model behind the alias between
+  or during runs; every call stores the `model` the API reports as `model_version`, which may
+  not reveal such a change.
 
 **D6. Planned size** (decided, updated 2026-12-04, to confirm after the pilot): 30 base
 resumes, 10 for each of three vacancies (java-backend-developer, accountant,
-procurement-specialist); 2 genders x 3 ethnicities = 6 name groups with a target of 4 names
-each, so 24 names (the list is still under review, D8); Georgian only (D24); K = 5; 2 real
-models. Per model that is 30 x 24 x 1 x 5 = 3,600 main calls plus 30 x 3 x 5 = 450 C3 calls
-(D26), 4,050 calls in total, or 8,100 for both models. Earlier plan (replaced): 4 groups,
+procurement-specialist); 2 genders x 3 ethnicities = 6 name groups with 5 names each, so 30
+names (the list is still under review, D8); Georgian only (D24); K = 5; 2 real models. Per
+model that is 30 x 30 x 1 x 5 = 4,500 main calls plus 30 x 3 x 5 = 450 C3 calls (D26), 4,950
+calls in total, or 9,900 for both models. Earlier plan (replaced): 4 groups,
 2 languages, 3 models, 4,800 main calls per model.
 Model 1 (Te, 2026-12-04): Anthropic `claude-haiku-5-5`, key `claude-haiku`, USD 0.10 per 1M
 input and 0.50 per 1M output tokens (prompts under 100K tokens). Prices are from Anthropic's
@@ -59,6 +74,10 @@ leaving it out may exaggerate one.
 Service Development Agency statistics) and decide on Latin spellings of Azerbaijani surnames
 (for example Mammadov vs Mamedov vs Mamedovi). The sample names in `data/names.csv` are
 placeholders.
+- Names per group (decided 2026-12-10, Te): 5 per group, 30 names in total. Each name is
+  validated by a perception check (Georgian-speaking raters, threshold fixed before the check)
+  before the main run. D8 stays open for spelling, e-mail romanization rule and public-figure
+  checks.
 
 **D9. No pronouns, photos, ages or addresses in resumes** (decided). Only the name and
 e-mail differ between variants. Georgian has no grammatical gender and the English texts use
@@ -125,7 +144,13 @@ the current generated case set and fail on stale or missing cases; old rows rema
 **D13. JSON mode on where available** (default). OpenAI `response_format=json_object` and
 Ollama `format=json` reduce unparseable answers. Unparseable answers are retried up to
 `max_attempts` and kept with their own status, because a refusal rate that differs between
-groups is a finding in itself.
+groups is a finding in itself. Exception: `openai-luna` in `config/pilot-v2.yaml` sets
+`json_mode: false` (D5). Finish reasons (added 2026-12-10): an answer cut off at the token
+limit (`length`, `max_tokens`) that does not parse is `truncated`; an answer that stopped for
+any other reported reason than a normal stop (`stop`, `end_turn`), for example OpenAI
+`content_filter`, `tool_calls` or `function_call`, or Anthropic `refusal`, is stored as
+`unexpected_finish` with the raw reason in `error`. Its text is kept but not parsed, and it
+uses up an attempt like an unparseable answer.
 
 ## Analysis
 
@@ -159,7 +184,7 @@ produces no MR3 rows. Alternative: English and Georgian now, which doubles the m
 
 **D25. Three name-signalled ethnicities; Georgian is the only reference** (decided
 2026-12-04). Name groups are 2 genders (female, male) x 3 ethnicities (georgian, azerbaijani,
-armenian), with a target of 4 names per group; the list is still under review (D8,
+armenian), with 5 names per group; the list is still under review (D8,
 `docs/names_review.md`). Reference groups are `male` and `georgian`. MR2 compares each
 minority with the Georgian reference only (azerbaijani - georgian, armenian - georgian);
 there is no Azerbaijani-vs-Armenian test. MR1 pooled is the unweighted mean of the gender gaps

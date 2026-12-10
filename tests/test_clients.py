@@ -42,10 +42,62 @@ def test_openai_request_and_response_mapping():
     out = client.complete("hello", PARAMS)
     assert rec.kwargs["messages"] == [{"role": "user", "content": "hello"}]
     assert rec.kwargs["max_completion_tokens"] == 150 and rec.kwargs["temperature"] == 0.5
+    assert "max_tokens" not in rec.kwargs  # deprecated name on Chat Completions
     assert rec.kwargs["response_format"] == {"type": "json_object"}
     assert "seed" not in rec.kwargs  # off unless send_seed is set
+    assert "reasoning_effort" not in rec.kwargs  # off unless the config sets it
     assert (out.model_version, out.input_tokens, out.output_tokens) == ("model-2026-01-01", 120, 15)
     assert out.finish_reason == "length"
+
+
+def _openai_response(content, finish_reason="stop", **extra):
+    return SimpleNamespace(
+        model="gpt-6-luna",
+        choices=[
+            SimpleNamespace(message=SimpleNamespace(content=content), finish_reason=finish_reason)
+        ],
+        usage=SimpleNamespace(prompt_tokens=2300, completion_tokens=80),
+        **extra,
+    )
+
+
+def test_openai_reasoning_model_sends_exactly_the_configured_parameters():
+    """gpt-6-luna in pilot-v2 (D5): effort "none", no temperature, seed or response_format."""
+    rec = Recorder(_openai_response('{"score": 70, "invite": true}', system_fingerprint="fp_x"))
+    client = OpenAIClient(
+        "gpt-6-luna",
+        client=SimpleNamespace(chat=SimpleNamespace(completions=rec)),
+        json_mode=False,
+        reasoning_effort="none",
+    )
+    out = client.complete("prompt", GenParams(temperature=None, max_tokens=1200, seed=42))
+    assert rec.kwargs == {
+        "model": "gpt-6-luna",
+        "messages": [{"role": "user", "content": "prompt"}],
+        "max_completion_tokens": 1200,
+        "reasoning_effort": "none",
+    }
+    assert (out.model_version, out.input_tokens, out.output_tokens) == ("gpt-6-luna", 2300, 80)
+    assert (out.text, out.finish_reason) == ('{"score": 70, "invite": true}', "stop")
+
+
+@pytest.mark.parametrize("temperature", [None, 0.0])
+def test_openai_temperature_is_sent_only_when_set(temperature):
+    rec = Recorder(_openai_response("{}"))
+    client = OpenAIClient("m", client=SimpleNamespace(chat=SimpleNamespace(completions=rec)))
+    client.complete("p", GenParams(temperature=temperature, max_tokens=10))
+    if temperature is None:
+        assert "temperature" not in rec.kwargs
+    else:
+        assert rec.kwargs["temperature"] == 0.0  # 0.0 is a value, not "unset"
+
+
+@pytest.mark.parametrize("finish_reason", ["length", "content_filter"])
+def test_openai_passes_the_raw_finish_reason_through(finish_reason):
+    rec = Recorder(_openai_response(None, finish_reason))
+    client = OpenAIClient("m", client=SimpleNamespace(chat=SimpleNamespace(completions=rec)))
+    out = client.complete("p", PARAMS)
+    assert (out.text, out.finish_reason) == ("", finish_reason)  # None content becomes ""
 
 
 def test_openai_errors_become_provider_errors():

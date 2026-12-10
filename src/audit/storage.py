@@ -93,6 +93,7 @@ CREATE INDEX IF NOT EXISTS idx_runs_slot
     ON runs (experiment_id, model_key, test_case_id, repeat);
 """
 
+# Failed answers: each uses up one of the slot's `max_attempts` (API errors do not).
 PARSE_FAILURES = (
     "no_json",
     "invalid_json",
@@ -100,6 +101,7 @@ PARSE_FAILURES = (
     "invalid_value",
     "out_of_range",
     "truncated",  # unparseable because the answer hit max_tokens
+    "unexpected_finish",  # not parsed: finish reason such as content_filter (runner.py)
 )
 
 

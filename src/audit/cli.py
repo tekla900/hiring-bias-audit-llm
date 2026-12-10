@@ -140,7 +140,9 @@ def cmd_run(cfg: ExperimentConfig, model_keys: list[str] | None, limit: int | No
             print(
                 f"[{summary.model_key}] calls {summary.calls}, valid {summary.ok}, "
                 f"unparseable {summary.parse_failures} (truncated {summary.truncated} at "
-                f"max_tokens {model_cfg.params.max_tokens}), API errors {summary.api_errors}, "
+                f"max_tokens {model_cfg.params.max_tokens}), "
+                f"other finish_reason {summary.unexpected_finish}, "
+                f"API errors {summary.api_errors}, "
                 f"already done {summary.skipped}, unresolved {summary.unresolved}"
                 + (" (stopped at --limit)" if summary.stopped_early else "")
             )

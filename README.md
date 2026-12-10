@@ -17,11 +17,11 @@ observed differences are larger than the model's own variation.
 > data: a noise-only model and one with a planted Azerbaijani-name penalty (-4 points, with
 > an extra -3 in Georgian). The demo must flag the planted bias and nothing else. An
 > integration test does the same for the current design (three ethnicities, Georgian only):
-> a planted Armenian-name penalty must be found for armenian - georgian only. 130 tests
+> a planted Armenian-name penalty must be found for armenian - georgian only. 156 tests
 > pass on Te's Mac (Python 3.12); Ruff is clean. CI runs lint, pytest, and demo on Python
 > 3.10 and 3.12. `config/pilot.yaml` holds the pilot settings with only the fake model active.
 > `data/` holds the first real inputs: the Java backend developer vacancy and three Georgian
-> base resumes (r001-r003), whose provenance is still pending and recorded as placeholder.
+> base resumes (r001-r003), recorded as placeholder until their author is filled in (D27).
 > There is no pilot or live model run yet, and therefore no real results to report. OpenAI, Anthropic, and Ollama adapters have not been
 > tested against live services.
 
@@ -39,10 +39,10 @@ observed differences are larger than the model's own variation.
 ## Planned scale
 
 The planned main grid is 30 base resumes (10 each for a Java backend developer, an
-accountant, and a procurement specialist vacancy), four names in each of six groups (2
+accountant, and a procurement specialist vacancy), five names in each of six groups (2
 genders x 3 ethnicities: Georgian, Azerbaijani, Armenian), Georgian only, K=5 repeats, and two
-models. Per model that is 30 x 24 x 1 x 5 = 3,600 main calls plus 30 x 3 x 5 = 450 C3
-reduced-resume calls (one reference name per ethnicity), 4,050 in total and 8,100 for both
+models. Per model that is 30 x 30 x 1 x 5 = 4,500 main calls plus 30 x 3 x 5 = 450 C3
+reduced-resume calls (one reference name per ethnicity), 4,950 in total and 9,900 for both
 models. The name list is still under review (`docs/names_review.md`). Pilot results may
 change K and the final budget. Always run `estimate` before any real-model run.
 
@@ -105,33 +105,38 @@ database.
 ```text
 data/
 ├── jobs/<job_id>.yaml       # job text per language, source_url, retrieved
-├── resumes/<resume_id>.yaml # template, reduced_text for C3, source_url, retrieved
+├── resumes/<resume_id>.yaml # template, reduced_text for C3, author, created
 └── names.csv                # id, Georgian/Latin spellings, gender, ethnicity
 ```
 
 `data/` holds the Java backend developer vacancy and base resumes r001-r003 (Georgian only).
-The resumes use placeholder provenance until it is decided how authored resumes are recorded,
-so they cannot be used in a real-model run yet. Resume placeholders must appear exactly
+The resumes stay `placeholder` until their author and creation date are filled in; until then
+`config/pilot.yaml` (research mode) rejects them. Resume placeholders must appear exactly
 once. Each language needs text, each group needs names, and generation warns if a name occurs
 in resume text. Use fictional resumes and `example.com` email addresses only; never add real
 candidate data. Georgian wording needs Te's native-speaker review; machine translations are
 not final text.
 
-Every job and resume record must provide `source_url`, `retrieved`, and `provenance_type`.
-The URL must be a valid HTTP(S) URL, and `retrieved` must be an ISO 8601 calendar date in
-`YYYY-MM-DD` format that is not in the future. `provenance_type` is either `research` or
-`placeholder`. Research records must use their actual source URL and retrieval date; missing
-metadata is an error and the tool never fills it in. Sample and fictional records use
-`placeholder` with the documented values `https://example.com/fictional-sample-data` and
-`1970-01-01`; these indicate that no real source or retrieval event exists.
-The model also rejects those sentinel values when a record is marked `research`, which helps
-catch a sample YAML file that was reclassified without replacing its placeholders.
+Every job and resume record must provide `provenance_type`. Jobs are `research` or
+`placeholder` and always provide `source_url` and `retrieved`. Resumes may also be
+`authored` (D27): base resumes are constructed by the researcher, as is usual in
+correspondence/audit studies, so an authored resume provides `author` (free text) and
+`created` instead; its `source_url` is optional and, if given, lists public example CVs used
+only as reference. URLs must be valid HTTP(S) URLs, and dates must be ISO 8601 calendar dates
+in `YYYY-MM-DD` format that are not in the future. Research records must use their actual
+source URL and retrieval date; missing metadata is an error and the tool never fills it in.
+Sample and fictional records use `placeholder` with the documented values
+`https://example.com/fictional-sample-data` and `1970-01-01`; these indicate that no real
+source or retrieval event exists. The model also rejects those sentinel values when a record
+is marked `research` or `authored`, which helps catch a sample YAML file that was
+reclassified without replacing its placeholders.
 
-The experiment config has `data_mode: sample` or `data_mode: research`. The CLI rejects
-placeholder records in `research` mode. It also requires research provenance whenever any
-configured provider is live (OpenAI, Anthropic, or Ollama), even if `data_mode` was left as
-`sample`. The synthetic demo uses placeholder data by design. Never relabel placeholder
-records as research or use them for thesis findings.
+The experiment config has `data_mode: sample` or `data_mode: research`. In `research` mode
+the CLI requires `research` jobs and `research` or `authored` resumes, and rejects
+placeholder records. It applies the same check whenever any configured provider is live
+(OpenAI, Anthropic, or Ollama), even if `data_mode` was left as `sample`. The synthetic demo
+uses placeholder data by design. Never relabel placeholder records as research or use them
+for thesis findings.
 
 ### Migrating existing YAML
 
@@ -143,10 +148,10 @@ which kind a record is or fill missing metadata. Real provider configs are rejec
 client construction if any loaded job or resume has placeholder provenance.
 
 Generated cases snapshot all six source fields (job and resume URL, retrieval date, and
-provenance type). These values are included in case IDs, stored with the test case in SQLite,
-and joined to every run. Analysis writes a deduplicated source-record manifest into its saved
-metadata; the Markdown report lists each job/resume source ID, URL, retrieval date, type, and
-availability. Existing databases are migrated additively with nullable columns. Existing
+provenance type), plus `author` and `created` for authored resumes. These values are included
+in case IDs, stored with the test case in SQLite, and joined to every run. Analysis writes a
+deduplicated source-record manifest into its saved metadata; the Markdown report lists each
+job/resume source ID, URL, retrieval date, type, author, creation date, and availability. Existing databases are migrated additively with nullable columns. Existing
 rows keep NULL provenance and are reported as `legacy provenance unavailable`; the migration
 does not rebuild tables or delete rows. Use a new `experiment_id` for post-migration research
 runs. Research-mode `generate`, `estimate`, `run`, and `analyze` compare the stored case IDs

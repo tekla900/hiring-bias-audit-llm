@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 import yaml
 from conftest import fake_model, make_config
@@ -7,7 +9,9 @@ from conftest import fake_model, make_config
 from audit.cli import main
 from audit.clients.base import GenParams, LLMResponse, ProviderError
 from audit.clients.fake import FakeClient
+from audit.clients.openai_client import OpenAIClient
 from audit.config import ModelConfig, ModelParams
+from audit.estimate import estimate
 from audit.generator import generate_cases
 from audit.runner import RateLimiter, SettingsMismatch, run_model, slot_seed
 from audit.storage import Storage
@@ -311,6 +315,91 @@ def test_refusal_that_finished_normally_stays_no_json(synthetic_root, synthetic_
     assert ok["finish_reason"].tolist() == ["stop"]
 
 
+LUNA = ModelConfig(
+    key="openai-luna",
+    provider="openai",
+    model="gpt-6-luna",
+    params=ModelParams(temperature=None, max_tokens=1200),
+    options={"reasoning_effort": "none", "json_mode": False},
+)
+VALID_JSON = '{"score": 75, "invite": true, "reason": "fits"}'
+
+
+class StubOpenAISDK:
+    """Stands in for `openai.OpenAI()`: every call returns the same answer and finish reason."""
+
+    def __init__(self, content, finish_reason):
+        self.calls = 0
+        self.content, self.finish_reason = content, finish_reason
+        self.chat = SimpleNamespace(completions=self)
+
+    def create(self, **kwargs):
+        self.calls += 1
+        choice = SimpleNamespace(
+            message=SimpleNamespace(content=self.content), finish_reason=self.finish_reason
+        )
+        usage = SimpleNamespace(prompt_tokens=100, completion_tokens=1200)
+        return SimpleNamespace(model="gpt-6-luna", choices=[choice], usage=usage)
+
+
+def _luna(sdk):
+    return OpenAIClient(LUNA.model, client=sdk, **LUNA.options)
+
+
+@pytest.mark.parametrize("content", ['{"score": 80, "invite": tr', "", None])
+def test_openai_length_is_truncated(synthetic_root, synthetic_data, content):
+    """A reasoning model can spend the whole budget and return no text: still `truncated`."""
+    cfg, storage, cases = _setup(synthetic_root, synthetic_data, repeats=1, models=[LUNA])
+    sdk = StubOpenAISDK(content, "length")
+    summary = run_model(cfg, LUNA, _luna(sdk), storage, cases[:1], log=_quiet)
+    runs = storage.runs_frame(cfg.experiment_id)
+    assert (runs["status"] == "truncated").all() and (runs["finish_reason"] == "length").all()
+    assert runs["error"].str.contains("max_tokens=1200").all()
+    assert summary.truncated == cfg.runner.max_attempts and summary.unexpected_finish == 0
+
+
+@pytest.mark.parametrize("finish_reason", ["content_filter", "tool_calls", "function_call"])
+def test_other_finish_reasons_are_a_distinct_failure_not_parsed(
+    synthetic_root, synthetic_data, finish_reason
+):
+    """Even a valid-looking JSON answer is not scored when the provider did not stop normally."""
+    cfg, storage, cases = _setup(synthetic_root, synthetic_data, repeats=1, models=[LUNA])
+    sdk = StubOpenAISDK(VALID_JSON, finish_reason)
+    summary = run_model(cfg, LUNA, _luna(sdk), storage, cases[:1], log=_quiet)
+
+    runs = storage.runs_frame(cfg.experiment_id)
+    assert len(runs) == sdk.calls == cfg.runner.max_attempts  # retried like other failures
+    assert (runs["status"] == "unexpected_finish").all()
+    assert runs[["score", "invite", "reason"]].isna().all().all()
+    assert (runs["error"] == f"finish_reason={finish_reason}; answer not parsed").all()
+    assert (runs["finish_reason"] == finish_reason).all()
+    assert (runs["raw_response"] == VALID_JSON).all()  # raw text is kept for review
+    assert (runs["model_version"] == "gpt-6-luna").all()
+    assert (runs["input_tokens"] == 100).all() and (runs["output_tokens"] == 1200).all()
+    assert (summary.ok, summary.unexpected_finish, summary.parse_failures) == (0, 3, 0)
+    assert summary.unresolved == 1
+
+    # The used-up slot is not called again on resume, and `estimate` sees nothing pending.
+    again = StubOpenAISDK(VALID_JSON, "stop")
+    run_model(cfg, LUNA, _luna(again), storage, cases[:1], log=_quiet)
+    assert again.calls == 0
+    assert estimate(cfg, cases[:1], storage)[0].pending_calls == 0
+
+
+@pytest.mark.parametrize("finish_reason", ["stop", "end_turn", None])
+def test_normal_or_missing_finish_reason_is_parsed(synthetic_root, synthetic_data, finish_reason):
+    cfg, storage, cases = _setup(synthetic_root, synthetic_data, repeats=1)
+
+    class Answers:
+        def complete(self, prompt, params):
+            return LLMResponse(VALID_JSON, "m-1", 10, 6, finish_reason=finish_reason)
+
+    summary = run_model(cfg, cfg.models[0], Answers(), storage, cases[:1], log=_quiet)
+    runs = storage.runs_frame(cfg.experiment_id)
+    assert runs["status"].tolist() == ["ok"] and runs["score"].tolist() == [75]
+    assert summary.ok == 1 and summary.unexpected_finish == 0
+
+
 def test_cli_run_summary_logs_truncation_and_max_tokens(synthetic_root, tmp_path, capsys):
     cfg = make_config(synthetic_root)
     path = tmp_path / "exp.yaml"
@@ -318,7 +407,8 @@ def test_cli_run_summary_logs_truncation_and_max_tokens(synthetic_root, tmp_path
     assert main(["generate", "-c", str(path)]) == 0
     capsys.readouterr()
     assert main(["run", "-c", str(path), "--limit", "3"]) == 0
-    assert "(truncated 0 at max_tokens 200)" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "(truncated 0 at max_tokens 200), other finish_reason 0," in out
 
 
 def test_rate_limiter_spaces_calls():

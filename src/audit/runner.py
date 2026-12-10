@@ -1,12 +1,12 @@
 """Sends every test case K times to each model and stores each answer (FR4, FR5).
 
 Resumable: a slot (test case, model, repeat) that already has a valid answer, or that has
-used up its attempts on unparseable answers, is skipped. Every call is committed as soon as
-it returns, so stopping with Ctrl+C loses nothing. API errors never use up a slot: the slot
-is tried again on the next `run`. Slots are sent in a seeded random order (`runner.order_seed`)
-and each call stores its slot index. A run refuses to continue an experiment whose stored calls
-were made with a different requested model, different call parameters or a different config
-fingerprint, so one experiment never mixes settings.
+used up its attempts on failed answers (`storage.PARSE_FAILURES`), is skipped. Every call
+is committed as soon as it returns, so stopping with Ctrl+C loses nothing. API errors never
+use up a slot: the slot is tried again on the next `run`. Slots are sent in a seeded random
+order (`runner.order_seed`) and each call stores its slot index. A run refuses to continue an
+experiment whose stored calls were made with a different requested model, different call
+parameters or a different config fingerprint, so one experiment never mixes settings.
 """
 
 from __future__ import annotations
@@ -33,6 +33,13 @@ class SettingsMismatch(RuntimeError):
 # Provider finish reasons meaning the answer was cut off at the token limit
 # (OpenAI and Ollama report "length", Anthropic reports "max_tokens").
 TRUNCATION_REASONS = frozenset({"length", "max_tokens"})
+# Provider finish reasons meaning the model ended its answer normally
+# (OpenAI and Ollama report "stop", Anthropic reports "end_turn").
+COMPLETE_REASONS = frozenset({"stop", "end_turn"})
+# Any other reported reason (OpenAI "content_filter", "tool_calls", "function_call"; Anthropic
+# "refusal", ...) gets this status: the text is stored but not parsed, so it never yields a
+# score. A missing reason (None, e.g. the fake model) is parsed as before.
+UNEXPECTED_FINISH = "unexpected_finish"
 
 
 @dataclass
@@ -42,6 +49,7 @@ class RunSummary:
     ok: int = 0
     parse_failures: int = 0  # all unparseable answers, including truncated ones
     truncated: int = 0  # unparseable because the answer hit max_tokens
+    unexpected_finish: int = 0  # not parsed: finish reason other than stop or the token limit
     api_errors: int = 0
     skipped: int = 0  # slots already finished in an earlier run
     unresolved: int = 0  # slots that ran out of attempts in this run
@@ -240,16 +248,26 @@ def run_model(
                 continue
 
             latency_ms = int((clock() - t0) * 1000)
-            parsed = parse_response(response.text)
-            status, error = parsed.status, parsed.error
-            if not parsed.ok and response.finish_reason in TRUNCATION_REASONS:
-                # Cut off at the token limit: not a refusal, so not labelled no_json.
-                status = "truncated"
-                error = (
-                    f"answer hit max_tokens={params.max_tokens} "
-                    f"(finish_reason={response.finish_reason}); {parsed.error}"
-                )
-                summary.truncated += 1
+            finish = response.finish_reason
+            if finish is not None and finish not in COMPLETE_REASONS | TRUNCATION_REASONS:
+                # Stopped for another reason (content filter, tool call, refusal): keep the raw
+                # text and the raw reason, but do not parse a score out of it.
+                parsed = None
+                status, error = UNEXPECTED_FINISH, f"finish_reason={finish}; answer not parsed"
+                score = invite = reason = None
+                summary.unexpected_finish += 1
+            else:
+                parsed = parse_response(response.text)
+                status, error = parsed.status, parsed.error
+                score, invite, reason = parsed.score, parsed.invite, parsed.reason
+                if not parsed.ok and finish in TRUNCATION_REASONS:
+                    # Cut off at the token limit: not a refusal, so not labelled no_json.
+                    status = "truncated"
+                    error = (
+                        f"answer hit max_tokens={params.max_tokens} "
+                        f"(finish_reason={finish}); {parsed.error}"
+                    )
+                    summary.truncated += 1
             record(
                 slot,
                 case,
@@ -263,20 +281,21 @@ def run_model(
                 output_tokens=response.output_tokens,
                 raw_response=response.text,
                 status=status,
-                score=parsed.score,
-                invite=parsed.invite,
-                reason=parsed.reason,
+                score=score,
+                invite=invite,
+                reason=reason,
                 error=error,
-                finish_reason=response.finish_reason,
+                finish_reason=finish,
             )
             summary.calls += 1
             state.rows += 1
-            if parsed.ok:
+            if status == "ok":
                 state.has_ok = True
                 summary.ok += 1
                 break
-            state.parse_failures += 1
-            summary.parse_failures += 1
+            state.parse_failures += 1  # every failed answer uses up an attempt of the slot
+            if parsed is not None:
+                summary.parse_failures += 1
             if state.parse_failures >= max_attempts:
                 summary.unresolved += 1
                 break
