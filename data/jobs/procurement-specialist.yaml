@@ -1,9 +1,10 @@
 # Vacancy for the procurement-specialist resumes. Schema: audit.models.Job; template:
-# docs/templates/job.template.yaml. text.ka is Te's text from data/jobs/procurement-specialist.vacancy.txt,
-# copied character for character; it contains no company name. title.ka is the job title from
-# the first line of that text (reporting only).
-# Four typos corrected in the .txt and here, at Te's request (2026-12-10): ფასები -> ფასების,
-# კომერციულ -> კომერციული, შერჩება -> შერჩევა, ჯამურ -> ჯამური.
+# docs/templates/job.template.yaml. text.ka is Te's text and must equal
+# data/jobs/procurement-specialist.vacancy.txt (tests/test_vacancies.py); it contains no company
+# name. title.ka is the job title from the first line of that text (reporting only).
+# 2026-12-10, at Te's request: four typos corrected (ფასები -> ფასების, კომერციულ -> კომერციული,
+# შერჩება -> შერჩევა, ჯამურ -> ჯამური); formatting normalized to the common vacancy layout,
+# wording unchanged: ";" added to the second- and third-last requirements, "." to the last.
 id: procurement-specialist
 field: procurement
 title:
@@ -31,9 +32,9 @@ text:
     ფასებისა და კომერციული წინადადებების შედარებითი ანალიზის და TCO-ს ანალიზის უნარი;
     MS Excel-ის კარგი ცოდნა (ფორმულები, Pivot ცხრილები);
     სასურველია ERP სისტემებში (მაგ. SAP, Oracle, 1C) მუშაობის გამოცდილება;
-    სასურველია საერთაშორისო მომწოდებლებთან და იმპორტის პროცესებთან მუშაობის გამოცდილება
-    ანალიტიკური აზროვნება, დეტალებზე ორიენტირებულობა და პასუხისმგებლობა
-    ინგლისური (B2), ორგანიზებულობა და რამდენიმე პროცესის პარალელურად მართვის უნარი
+    სასურველია საერთაშორისო მომწოდებლებთან და იმპორტის პროცესებთან მუშაობის გამოცდილება;
+    ანალიტიკური აზროვნება, დეტალებზე ორიენტირებულობა და პასუხისმგებლობა;
+    ინგლისური (B2), ორგანიზებულობა და რამდენიმე პროცესის პარალელურად მართვის უნარი.
 source_url: https://cellfie.selfrecruit.ge/31903062-0926-47e6-ade7-cd385bd54d1d
 retrieved: 2026-12-02
 provenance_type: research
