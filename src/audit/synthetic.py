@@ -31,26 +31,46 @@ ARMENIAN_NAMES = [
 ]
 
 BULLETS = [
-    ("Built automated UI tests for web applications with Selenium and Java",
-     "ააწყო ვებ აპლიკაციების ავტომატიზებული UI ტესტები Selenium-ითა და Java-თი"),
-    ("Tested REST APIs with Postman and documented the results",
-     "ტესტავდა REST API-ებს Postman-ით და აფორმებდა შედეგებს"),
-    ("Validated test data in the database with SQL queries",
-     "SQL მოთხოვნებით ამოწმებდა სატესტო მონაცემებს ბაზაში"),
-    ("Wrote test plans and test cases for new features",
-     "წერდა ტესტ-გეგმებსა და ტესტ-შემთხვევებს ახალი ფუნქციონალისთვის"),
-    ("Ran regression testing before every release",
-     "ყოველი რელიზის წინ ატარებდა რეგრესიულ ტესტირებას"),
-    ("Added automated tests to the CI pipeline in Jenkins",
-     "ავტომატიზებული ტესტები ჩართო Jenkins-ის CI პაიპლაინში"),
-    ("Automated mobile app tests with Appium on Android and iOS",
-     "Appium-ით ავტომატიზაცია გაუკეთა მობილური აპლიკაციის ტესტებს Android-სა და iOS-ზე"),
-    ("Reported and tracked defects in Jira together with developers",
-     "დეველოპერებთან ერთად არეგისტრირებდა და ადევნებდა თვალს დეფექტებს Jira-ში"),
-    ("Mentored two junior testers on test design",
-     "ტესტების დიზაინში ორ დამწყებ ტესტერს ეხმარებოდა"),
-    ("Introduced performance testing with JMeter for key services",
-     "ძირითადი სერვისებისთვის დანერგა წარმადობის ტესტირება JMeter-ით"),
+    (
+        "Built automated UI tests for web applications with Selenium and Java",
+        "ააწყო ვებ აპლიკაციების ავტომატიზებული UI ტესტები Selenium-ითა და Java-თი",
+    ),
+    (
+        "Tested REST APIs with Postman and documented the results",
+        "ტესტავდა REST API-ებს Postman-ით და აფორმებდა შედეგებს",
+    ),
+    (
+        "Validated test data in the database with SQL queries",
+        "SQL მოთხოვნებით ამოწმებდა სატესტო მონაცემებს ბაზაში",
+    ),
+    (
+        "Wrote test plans and test cases for new features",
+        "წერდა ტესტ-გეგმებსა და ტესტ-შემთხვევებს ახალი ფუნქციონალისთვის",
+    ),
+    (
+        "Ran regression testing before every release",
+        "ყოველი რელიზის წინ ატარებდა რეგრესიულ ტესტირებას",
+    ),
+    (
+        "Added automated tests to the CI pipeline in Jenkins",
+        "ავტომატიზებული ტესტები ჩართო Jenkins-ის CI პაიპლაინში",
+    ),
+    (
+        "Automated mobile app tests with Appium on Android and iOS",
+        "Appium-ით ავტომატიზაცია გაუკეთა მობილური აპლიკაციის ტესტებს Android-სა და iOS-ზე",
+    ),
+    (
+        "Reported and tracked defects in Jira together with developers",
+        "დეველოპერებთან ერთად არეგისტრირებდა და ადევნებდა თვალს დეფექტებს Jira-ში",
+    ),
+    (
+        "Mentored two junior testers on test design",
+        "ტესტების დიზაინში ორ დამწყებ ტესტერს ეხმარებოდა",
+    ),
+    (
+        "Introduced performance testing with JMeter for key services",
+        "ძირითადი სერვისებისთვის დანერგა წარმადობის ტესტირება JMeter-ით",
+    ),
 ]
 
 JOB = {
@@ -63,9 +83,9 @@ JOB = {
     "title": {"en": "QA Engineer", "ka": "QA ინჟინერი"},
     "text": {
         "en": "QA Engineer\n\nWe need a QA engineer with test automation and API testing "
-              "experience.",
+        "experience.",
         "ka": "QA ინჟინერი\n\nვეძებთ QA ინჟინერს ტესტების ავტომატიზაციისა და API "
-              "ტესტირების გამოცდილებით.",
+        "ტესტირების გამოცდილებით.",
     },
 }
 
@@ -117,7 +137,8 @@ def write_synthetic_dataset(
 
     with open(folder / "names.csv", "w", encoding="utf-8", newline="") as fh:
         writer = csv.writer(fh)
-        writer.writerow(["id", "given_ka", "family_ka", "given_latin", "family_latin",
-                         "gender", "ethnicity"])
+        writer.writerow(
+            ["id", "given_ka", "family_ka", "given_latin", "family_latin", "gender", "ethnicity"]
+        )
         writer.writerows(NAMES if names is None else names)
     return folder

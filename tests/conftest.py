@@ -27,9 +27,13 @@ def make_config(
 
 
 def fake_model(key: str, **options) -> ModelConfig:
-    return ModelConfig(key=key, provider="fake", model=key,
-                       params=ModelParams(temperature=0.7, max_tokens=200),
-                       options={"noise_sd": 3.0, **options})
+    return ModelConfig(
+        key=key,
+        provider="fake",
+        model=key,
+        params=ModelParams(temperature=0.7, max_tokens=200),
+        options={"noise_sd": 3.0, **options},
+    )
 
 
 def row(df, **match):

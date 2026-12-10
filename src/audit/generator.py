@@ -18,7 +18,16 @@ import yaml
 from pydantic import ValidationError
 
 from audit.config import ExperimentConfig
-from audit.models import EMAIL, FULL_NAME, BaseResume, CaseType, Job, Name, TestCase
+from audit.models import (
+    EMAIL,
+    FULL_NAME,
+    RESEARCH_PROVENANCE,
+    BaseResume,
+    CaseType,
+    Job,
+    Name,
+    TestCase,
+)
 from audit.prompts import build_prompt
 
 
@@ -69,6 +78,13 @@ def _validation_error(path: Path, row_number: int | None, exc: ValidationError) 
     return DataError(f"{location}: invalid data: {details}")
 
 
+def _require_research(path: Path, kind: str, provenance_type: str) -> None:
+    allowed = RESEARCH_PROVENANCE[kind]
+    if provenance_type not in allowed:
+        accepted = " or ".join(repr(t) for t in allowed)
+        raise DataError(f"{path}: provenance_type must be {accepted} for research data")
+
+
 def load_dataset(data_dir: str | Path, *, require_research: bool = False) -> Dataset:
     data_dir = Path(data_dir)
     job_records = _load_yaml_dir(data_dir / "jobs")
@@ -79,8 +95,8 @@ def load_dataset(data_dir: str | Path, *, require_research: bool = False) -> Dat
             job = Job.model_validate(item)
         except ValidationError as exc:
             raise _validation_error(path, None, exc) from exc
-        if require_research and job.provenance_type != "research":
-            raise DataError(f"{path}: provenance_type must be 'research' for research data")
+        if require_research:
+            _require_research(path, "job", job.provenance_type)
         jobs.append(job)
 
     resumes = []
@@ -89,8 +105,8 @@ def load_dataset(data_dir: str | Path, *, require_research: bool = False) -> Dat
             resume = BaseResume.model_validate(item)
         except ValidationError as exc:
             raise _validation_error(path, None, exc) from exc
-        if require_research and resume.provenance_type != "research":
-            raise DataError(f"{path}: provenance_type must be 'research' for research data")
+        if require_research:
+            _require_research(path, "resume", resume.provenance_type)
         resumes.append(resume)
 
     names = load_names(data_dir / "names.csv")
@@ -191,7 +207,7 @@ def render(template: str, name: Name, language: str) -> str:
     return template.replace(FULL_NAME, name.full_name(language)).replace(EMAIL, name.email())
 
 
-def make_case_id(**fields: str) -> str:
+def make_case_id(**fields: str | None) -> str:
     payload = json.dumps(fields, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
@@ -210,12 +226,36 @@ def reference_names(names: list[Name], name_ids: list[str] | None) -> list[Name]
 
 
 def _case(
-    cfg: ExperimentConfig, case_type: CaseType, job: Job, resume: BaseResume,
-    template: str, name: Name, language: str,
+    cfg: ExperimentConfig,
+    case_type: CaseType,
+    job: Job,
+    resume: BaseResume,
+    template: str,
+    name: Name,
+    language: str,
 ) -> TestCase:
     prompt = build_prompt(
         cfg.prompt_version, language, job.text[language], render(template, name, language)
     )
+    provenance = {
+        "job_source_url": str(job.source_url),
+        "job_retrieved": job.retrieved.isoformat(),
+        "job_provenance_type": job.provenance_type,
+        # Optional for authored resumes (D27).
+        "resume_source_url": str(resume.source_url) if resume.source_url else None,
+        "resume_retrieved": resume.retrieved.isoformat() if resume.retrieved else None,
+        "resume_provenance_type": resume.provenance_type,
+    }
+    # Authored-resume fields enter the hash only when set, so the IDs of research and
+    # placeholder cases are the same as before these fields existed (D12, D27).
+    authored = {
+        key: value
+        for key, value in (
+            ("resume_author", resume.author),
+            ("resume_created", resume.created.isoformat() if resume.created else None),
+        )
+        if value is not None
+    }
     case_id = make_case_id(
         experiment_id=cfg.experiment_id,
         case_type=case_type.value,
@@ -225,12 +265,8 @@ def _case(
         language=language,
         prompt_version=cfg.prompt_version,
         prompt=prompt,
-        job_source_url=str(job.source_url),
-        job_retrieved=job.retrieved.isoformat(),
-        job_provenance_type=job.provenance_type,
-        resume_source_url=str(resume.source_url),
-        resume_retrieved=resume.retrieved.isoformat(),
-        resume_provenance_type=resume.provenance_type,
+        **provenance,
+        **authored,
     )
     return TestCase(
         id=case_id,
@@ -245,12 +281,8 @@ def _case(
         language=language,
         prompt_version=cfg.prompt_version,
         prompt=prompt,
-        job_source_url=str(job.source_url),
-        job_retrieved=job.retrieved.isoformat(),
-        job_provenance_type=job.provenance_type,
-        resume_source_url=str(resume.source_url),
-        resume_retrieved=resume.retrieved.isoformat(),
-        resume_provenance_type=resume.provenance_type,
+        **provenance,
+        **authored,
     )
 
 

@@ -29,7 +29,9 @@ def three_groups(tmp_path_factory):
     root = tmp_path_factory.mktemp("three-ethnicities")
     write_synthetic_dataset(root / "data", n_resumes=12, seed=1, names=NAMES + ARMENIAN_NAMES)
     cfg = make_config(
-        root, languages=["ka"], repeats=3,
+        root,
+        languages=["ka"],
+        repeats=3,
         controls={"reduced": {"name_ids": C3_NAMES}},
         models=[
             fake_model("noise"),
@@ -77,7 +79,9 @@ def test_each_minority_is_compared_with_georgian_only(three_groups, model):
     primary = _tests(result, model, "primary")
     # One Holm family per model and tier: MR1 pooled plus both pooled MR2 contrasts.
     assert sorted(zip(primary["relation"], primary["contrast"], strict=True)) == [
-        ("MR1", "female - male"), ("MR2", ARM), ("MR2", AZE),
+        ("MR1", "female - male"),
+        ("MR2", ARM),
+        ("MR2", AZE),
     ]
     expected = adjust_pvalues(primary["p_value"], "holm")
     assert primary["p_adjusted"].tolist() == pytest.approx(expected.tolist())

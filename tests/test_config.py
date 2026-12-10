@@ -19,13 +19,18 @@ def test_pilot_config_matches_the_current_design(sample_data):
     """config/pilot.yaml: Georgian only, 10 repeats, Georgian/male references, C3 with 3 names."""
     cfg = load_config(REPO / "config" / "pilot.yaml")
     assert cfg.experiment_id == "pilot-v1"
+    assert cfg.data_mode == "research"  # placeholder records are rejected (D19, D27)
     assert str(cfg.db_path) == "results/pilot-v1.db"
     assert str(cfg.results_dir) == "results/pilot-v1"
     assert cfg.languages == ["ka"]
     assert cfg.repeats == 10  # the pilot measures noise to choose K; the main run uses K = 5
-    assert [m.provider for m in cfg.models] == ["fake"]  # real models stay commented out
-    assert (cfg.analysis.reference_gender, cfg.analysis.reference_ethnicity) == (
-        "male", "georgian")
+    assert [(m.provider, m.model) for m in cfg.models] == [
+        ("fake", "fake-noise-v1"),
+        ("anthropic", "claude-haiku-5-5"),
+    ]  # second real model: TBD
+    # The installed Anthropic SDK has no temperature argument, so none may be configured (D5).
+    assert all(m.params.temperature is None for m in cfg.models if m.provider == "anthropic")
+    assert (cfg.analysis.reference_gender, cfg.analysis.reference_ethnicity) == ("male", "georgian")
 
     # C3 names: one per ethnicity, and each must still exist in data/names.csv. If the name
     # review changes the list, this fails until the provisional ids in pilot.yaml are updated.

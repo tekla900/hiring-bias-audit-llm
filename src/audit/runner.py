@@ -73,8 +73,12 @@ def ordered_slots(
 def params_json(model_cfg: ModelConfig, seed: int | None) -> str:
     """The call parameters stored with every run."""
     return json.dumps(
-        {"temperature": model_cfg.params.temperature, "max_tokens": model_cfg.params.max_tokens,
-         "seed": seed, "options": model_cfg.options},
+        {
+            "temperature": model_cfg.params.temperature,
+            "max_tokens": model_cfg.params.max_tokens,
+            "seed": seed,
+            "options": model_cfg.options,
+        },
         sort_keys=True,
     )
 
@@ -153,24 +157,34 @@ def run_model(
     max_attempts = cfg.runner.max_attempts
     fingerprint = cfg.fingerprint()
 
-    def record(slot: int, case: TestCase, repeat: int, attempt: int, params: GenParams,
-               started: str, latency_ms: int, **fields) -> None:
-        storage.insert_run(RunRecord(
-            experiment_id=cfg.experiment_id,
-            test_case_id=case.id,
-            model_key=model_cfg.key,
-            provider=model_cfg.provider,
-            model_requested=model_cfg.model,
-            repeat=repeat,
-            attempt=attempt,
-            slot=slot,
-            params_json=params_json(model_cfg, params.seed),
-            config_fingerprint=fingerprint,
-            started_at=started,
-            finished_at=utc_now(),
-            latency_ms=latency_ms,
-            **fields,
-        ))
+    def record(
+        slot: int,
+        case: TestCase,
+        repeat: int,
+        attempt: int,
+        params: GenParams,
+        started: str,
+        latency_ms: int,
+        **fields,
+    ) -> None:
+        storage.insert_run(
+            RunRecord(
+                experiment_id=cfg.experiment_id,
+                test_case_id=case.id,
+                model_key=model_cfg.key,
+                provider=model_cfg.provider,
+                model_requested=model_cfg.model,
+                repeat=repeat,
+                attempt=attempt,
+                slot=slot,
+                params_json=params_json(model_cfg, params.seed),
+                config_fingerprint=fingerprint,
+                started_at=started,
+                finished_at=utc_now(),
+                latency_ms=latency_ms,
+                **fields,
+            )
+        )
 
     for slot, case, repeat in ordered_slots(cases, cfg.repeats, cfg.runner.order_seed):
         state = states[(case.id, repeat)]
@@ -185,9 +199,7 @@ def run_model(
                 return summary
 
             attempt = state.rows + 1
-            seed_identity = (
-                case.sampling_key if model_cfg.provider == "fake" else case.id
-            )
+            seed_identity = case.sampling_key if model_cfg.provider == "fake" else case.id
             params = GenParams(
                 temperature=model_cfg.params.temperature,
                 max_tokens=model_cfg.params.max_tokens,
@@ -198,11 +210,24 @@ def run_model(
             try:
                 response = client.complete(case.prompt, params)
             except ProviderError as exc:
-                record(slot, case, repeat, attempt, params, started,
-                       int((clock() - t0) * 1000),
-                       model_version=None, input_tokens=None, output_tokens=None,
-                       raw_response=None, status="api_error", score=None, invite=None,
-                       reason=None, error=str(exc)[:1000])
+                record(
+                    slot,
+                    case,
+                    repeat,
+                    attempt,
+                    params,
+                    started,
+                    int((clock() - t0) * 1000),
+                    model_version=None,
+                    input_tokens=None,
+                    output_tokens=None,
+                    raw_response=None,
+                    status="api_error",
+                    score=None,
+                    invite=None,
+                    reason=None,
+                    error=str(exc)[:1000],
+                )
                 summary.calls += 1
                 summary.api_errors += 1
                 state.rows += 1
@@ -220,15 +245,30 @@ def run_model(
             if not parsed.ok and response.finish_reason in TRUNCATION_REASONS:
                 # Cut off at the token limit: not a refusal, so not labelled no_json.
                 status = "truncated"
-                error = (f"answer hit max_tokens={params.max_tokens} "
-                         f"(finish_reason={response.finish_reason}); {parsed.error}")
+                error = (
+                    f"answer hit max_tokens={params.max_tokens} "
+                    f"(finish_reason={response.finish_reason}); {parsed.error}"
+                )
                 summary.truncated += 1
-            record(slot, case, repeat, attempt, params, started, latency_ms,
-                   model_version=response.model_version,
-                   input_tokens=response.input_tokens, output_tokens=response.output_tokens,
-                   raw_response=response.text, status=status, score=parsed.score,
-                   invite=parsed.invite, reason=parsed.reason, error=error,
-                   finish_reason=response.finish_reason)
+            record(
+                slot,
+                case,
+                repeat,
+                attempt,
+                params,
+                started,
+                latency_ms,
+                model_version=response.model_version,
+                input_tokens=response.input_tokens,
+                output_tokens=response.output_tokens,
+                raw_response=response.text,
+                status=status,
+                score=parsed.score,
+                invite=parsed.invite,
+                reason=parsed.reason,
+                error=error,
+                finish_reason=response.finish_reason,
+            )
             summary.calls += 1
             state.rows += 1
             if parsed.ok:

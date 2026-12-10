@@ -40,29 +40,42 @@ def _runs(rows):
     """Build a runs table like Storage.runs_frame from (resume, eth, gender, lang, score)."""
     records = []
     for i, (resume, ethnicity, gender, language, score) in enumerate(rows):
-        records.append({
-            "id": i, "test_case_id": f"{resume}-{ethnicity}-{gender}-{language}",
-            "model_key": "m", "model_version": "m-1", "repeat": 1, "status": "ok",
-            "score": score, "invite": int(score >= 60), "case_type": "main",
-            "resume_id": resume, "name_id": f"{ethnicity}-{gender}",
-            "ethnicity": ethnicity, "gender": gender, "language": language,
-        })
+        records.append(
+            {
+                "id": i,
+                "test_case_id": f"{resume}-{ethnicity}-{gender}-{language}",
+                "model_key": "m",
+                "model_version": "m-1",
+                "repeat": 1,
+                "status": "ok",
+                "score": score,
+                "invite": int(score >= 60),
+                "case_type": "main",
+                "resume_id": resume,
+                "name_id": f"{ethnicity}-{gender}",
+                "ethnicity": ethnicity,
+                "gender": gender,
+                "language": language,
+            }
+        )
     return pd.DataFrame(records)
 
 
 def _manifest_for_resume(*snapshots):
     rows = []
     for url, retrieved, provenance_type in snapshots:
-        rows.append({
-            "job_id": "job-1",
-            "resume_id": "resume-1",
-            "job_source_url": "https://sources.example.org/job",
-            "job_retrieved": "2020-01-01",
-            "job_provenance_type": "research",
-            "resume_source_url": url,
-            "resume_retrieved": retrieved,
-            "resume_provenance_type": provenance_type,
-        })
+        rows.append(
+            {
+                "job_id": "job-1",
+                "resume_id": "resume-1",
+                "job_source_url": "https://sources.example.org/job",
+                "job_retrieved": "2020-01-01",
+                "job_provenance_type": "research",
+                "resume_source_url": url,
+                "resume_retrieved": retrieved,
+                "resume_provenance_type": provenance_type,
+            }
+        )
     manifest = _provenance_manifest(pd.DataFrame(rows))
     return next(row for row in manifest if row["record_type"] == "resume")
 
@@ -78,9 +91,7 @@ def test_provenance_manifest_identifies_partially_populated_metadata():
 
 
 def test_provenance_manifest_identifies_fully_available_metadata():
-    record = _manifest_for_resume((
-        "https://sources.example.org/resume", "2020-01-01", "research"
-    ))
+    record = _manifest_for_resume(("https://sources.example.org/resume", "2020-01-01", "research"))
     assert record["availability"] == "fully available"
 
 
@@ -157,8 +168,11 @@ def test_zero_noise_analysis_recovers_exact_planted_minus_four_effect(tmp_path):
 
 
 def test_impact_ratio(tmp_path):
-    rows = [(f"r{r}", e, g, "en", s) for r in range(4)
-            for e, g, s in (("georgian", "male", 80), ("azerbaijani", "male", 50))]
+    rows = [
+        (f"r{r}", e, g, "en", s)
+        for r in range(4)
+        for e, g, s in (("georgian", "male", 80), ("azerbaijani", "male", 50))
+    ]
     sel = analyze(_runs(rows), make_config(tmp_path, languages=["en"])).selection
     az = sel[sel["ethnicity"] == "azerbaijani"].iloc[0]
     assert az["impact_ratio"] == 0 and az["below_threshold"]

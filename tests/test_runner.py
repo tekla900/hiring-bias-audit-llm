@@ -92,8 +92,9 @@ def test_api_errors_back_off_and_stay_retryable(synthetic_root, synthetic_data):
         def complete(self, prompt, params):
             raise ProviderError("503 service unavailable")
 
-    summary = run_model(cfg, cfg.models[0], Down(), storage, cases[:1], sleep=sleeps.append,
-                        log=_quiet)
+    summary = run_model(
+        cfg, cfg.models[0], Down(), storage, cases[:1], sleep=sleeps.append, log=_quiet
+    )
     assert summary.api_errors == cfg.runner.max_attempts and summary.unresolved == 1
     assert sleeps == [2.0, 4.0]  # exponential backoff between attempts
     # API errors do not use up the slot: a later run tries again and can succeed.
@@ -113,13 +114,15 @@ def test_identical_fake_semantics_repeat_noise_despite_provenance_changes(
 ):
     cfg, storage, cases = _setup(synthetic_root, synthetic_data, repeats=1)
     case = cases[0]
-    provenance_variant = case.model_copy(update={
-        "id": f"{case.id}-different-provenance",
-        "job_source_url": "https://example.com/another-job-source",
-        "job_retrieved": "1970-01-02",
-        "resume_source_url": "https://example.com/another-resume-source",
-        "resume_retrieved": "1970-01-02",
-    })
+    provenance_variant = case.model_copy(
+        update={
+            "id": f"{case.id}-different-provenance",
+            "job_source_url": "https://example.com/another-job-source",
+            "job_retrieved": "1970-01-02",
+            "resume_source_url": "https://example.com/another-resume-source",
+            "resume_retrieved": "1970-01-02",
+        }
+    )
     assert case.id != provenance_variant.id
     assert case.sampling_key == provenance_variant.sampling_key
     storage.sync_cases(cfg.experiment_id, [case, provenance_variant])
@@ -138,9 +141,7 @@ def test_real_provider_seed_remains_case_id_based(synthetic_root, synthetic_data
         model="not-called",
         params=ModelParams(temperature=0.7, max_tokens=200),
     )
-    cfg, storage, cases = _setup(
-        synthetic_root, synthetic_data, repeats=1, models=[model]
-    )
+    cfg, storage, cases = _setup(synthetic_root, synthetic_data, repeats=1, models=[model])
     seen = []
 
     class Recorder:
@@ -153,8 +154,9 @@ def test_real_provider_seed_remains_case_id_based(synthetic_root, synthetic_data
 
 
 def test_params_reach_the_client(synthetic_root, synthetic_data):
-    cfg, storage, cases = _setup(synthetic_root, synthetic_data, repeats=1,
-                                 models=[fake_model("fake-a")])
+    cfg, storage, cases = _setup(
+        synthetic_root, synthetic_data, repeats=1, models=[fake_model("fake-a")]
+    )
     seen: list[GenParams] = []
 
     class Recorder(FakeClient):
@@ -170,17 +172,21 @@ def test_params_reach_the_client(synthetic_root, synthetic_data):
 def test_resume_refuses_changed_settings_and_lists_differences(synthetic_root, synthetic_data):
     """F1: one experiment never mixes requested model, call parameters or config."""
     cfg, storage, cases = _setup(synthetic_root, synthetic_data)
-    run_model(cfg, cfg.models[0], FakeClient(synthetic_data.names), storage, cases, limit=5,
-              log=_quiet)
+    run_model(
+        cfg, cfg.models[0], FakeClient(synthetic_data.names), storage, cases, limit=5, log=_quiet
+    )
     base = cfg.models[0]
     changes = {
         "model_requested": make_config(
-            synthetic_root, models=[base.model_copy(update={"model": "other-model-id"})]),
+            synthetic_root, models=[base.model_copy(update={"model": "other-model-id"})]
+        ),
         "params_json.temperature": make_config(
             synthetic_root,
-            models=[base.model_copy(update={"params": ModelParams(temperature=1.3)})]),
+            models=[base.model_copy(update={"params": ModelParams(temperature=1.3)})],
+        ),
         "params_json.options": make_config(
-            synthetic_root, models=[base.model_copy(update={"options": {"noise_sd": 9.0}})]),
+            synthetic_root, models=[base.model_copy(update={"options": {"noise_sd": 9.0}})]
+        ),
         "config fingerprint": make_config(synthetic_root, description="edited"),
     }
     for expected, changed in changes.items():
@@ -247,8 +253,9 @@ def test_call_order_is_a_seeded_shuffle_and_slots_are_stored(synthetic_root, syn
     assert set(first.values()) == {"georgian", "azerbaijani"}
 
     # Another seed gives another order.
-    cfg3, storage3, _ = _setup(synthetic_root, synthetic_data, db_path=synthetic_root / "c.db",
-                               runner={"order_seed": 7})
+    cfg3, storage3, _ = _setup(
+        synthetic_root, synthetic_data, db_path=synthetic_root / "c.db", runner={"order_seed": 7}
+    )
     other = _calls_in_order(cfg3, storage3, cases, synthetic_data.names)
     assert [c.id for c in other] != [c.id for c in order]
 
@@ -273,8 +280,9 @@ def test_answers_cut_off_at_max_tokens_are_truncated_not_no_json(
 
     class CutOff:
         def complete(self, prompt, params):
-            return LLMResponse('{"score": 80, "invite": tr', "m-1", 10, 200,
-                               finish_reason=finish_reason)
+            return LLMResponse(
+                '{"score": 80, "invite": tr', "m-1", 10, 200, finish_reason=finish_reason
+            )
 
     summary = run_model(cfg, cfg.models[0], CutOff(), storage, cases[:1], log=_quiet)
     runs = storage.runs_frame(cfg.experiment_id)
@@ -298,8 +306,7 @@ def test_refusal_that_finished_normally_stays_no_json(synthetic_root, synthetic_
     assert (runs["status"] == "no_json").all() and (runs["finish_reason"] == "stop").all()
     assert summary.truncated == 0
 
-    run_model(cfg, cfg.models[0], FakeClient(synthetic_data.names), storage, cases[1:2],
-              log=_quiet)
+    run_model(cfg, cfg.models[0], FakeClient(synthetic_data.names), storage, cases[1:2], log=_quiet)
     ok = storage.runs_frame(cfg.experiment_id).query("status == 'ok'")
     assert ok["finish_reason"].tolist() == ["stop"]
 

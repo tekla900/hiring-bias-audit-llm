@@ -39,7 +39,10 @@ class OllamaClient:
         if params.seed is not None:
             options["seed"] = params.seed
         payload: dict[str, Any] = {
-            "model": self.model, "prompt": prompt, "stream": False, "options": options
+            "model": self.model,
+            "prompt": prompt,
+            "stream": False,
+            "options": options,
         }
         if self.json_mode:
             payload["format"] = "json"

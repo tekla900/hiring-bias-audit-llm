@@ -29,6 +29,7 @@ import pandas as pd
 from scipy import stats
 
 from audit.config import ExperimentConfig
+from audit.models import REQUIRED_PROVENANCE
 
 SLOT = ["model_key", "test_case_id", "repeat"]
 CELL = ["model_key", "language", "resume_id", "ethnicity", "gender", "name_id"]
@@ -160,9 +161,7 @@ def _status_table(outcomes: pd.DataFrame) -> pd.DataFrame:
     if outcomes.empty:
         return pd.DataFrame()
     keys = ["model_key", "case_type", "language", "ethnicity", "gender"]
-    table = (
-        outcomes.groupby([*keys, "final_status"]).size().unstack("final_status", fill_value=0)
-    )
+    table = outcomes.groupby([*keys, "final_status"]).size().unstack("final_status", fill_value=0)
     table["slots"] = table.sum(axis=1)
     table["valid_rate"] = table.get("ok", 0) / table["slots"]
     table["mean_attempts"] = outcomes.groupby(keys)["attempts"].mean()
@@ -174,11 +173,9 @@ def _provenance_manifest(runs: pd.DataFrame) -> list[dict[str, str | None]]:
     records: dict[tuple[str, str], dict] = {}
     for kind in ("job", "resume"):
         id_column = f"{kind}_id"
-        metadata_columns = {
-            "source_url": f"{kind}_source_url",
-            "retrieved": f"{kind}_retrieved",
-            "provenance_type": f"{kind}_provenance_type",
-        }
+        # author and created exist for authored resumes only (D27); for jobs they stay empty.
+        fields = ("source_url", "retrieved", "provenance_type", "author", "created")
+        metadata_columns = {name: f"{kind}_{name}" for name in fields}
         if id_column not in runs:
             continue
         for _, row in runs.iterrows():
@@ -199,10 +196,19 @@ def _provenance_manifest(runs: pd.DataFrame) -> list[dict[str, str | None]]:
                     "_snapshots": set(),
                 }
                 current = records[key]
-            present_count = sum(value is not None for value in metadata.values())
+            # Which fields count as complete depends on the type: authored resumes need author
+            # and created, not a URL. An unknown or missing type falls back to URL + date.
+            required = (
+                "provenance_type",
+                *REQUIRED_PROVENANCE.get(
+                    str(metadata["provenance_type"]), ("source_url", "retrieved")
+                ),
+            )
             snapshot_status = (
-                "legacy" if present_count == 0
-                else "complete" if present_count == len(metadata)
+                "legacy"
+                if all(value is None for value in metadata.values())
+                else "complete"
+                if all(metadata[name] is not None for name in required)
                 else "partial"
             )
             current["_snapshots"].add(snapshot_status)
@@ -216,8 +222,9 @@ def _provenance_manifest(runs: pd.DataFrame) -> list[dict[str, str | None]]:
         values = record.pop("_values")
         snapshots = record.pop("_snapshots")
         conflicts = any(len(items) > 1 for items in values.values())
-        record.update({name: "; ".join(sorted(items)) if items else None
-                       for name, items in values.items()})
+        record.update(
+            {name: "; ".join(sorted(items)) if items else None for name, items in values.items()}
+        )
         statuses = []
         if conflicts:
             statuses.append("conflicting provenance snapshots")
@@ -253,14 +260,29 @@ def analyze(runs: pd.DataFrame, cfg: ExperimentConfig) -> AnalysisResult:
     main = ok[ok["case_type"] == "main"] if not ok.empty else ok
     if main.empty:
         empty = pd.DataFrame()
-        return AnalysisResult(empty, empty, empty, empty, empty, empty, status,
-                              meta={"experiment_id": cfg.experiment_id, "provenance": provenance,
-                                    "notes": ["no valid answers yet: run `run` first"]})
+        return AnalysisResult(
+            empty,
+            empty,
+            empty,
+            empty,
+            empty,
+            empty,
+            status,
+            meta={
+                "experiment_id": cfg.experiment_id,
+                "provenance": provenance,
+                "notes": ["no valid answers yet: run `run` first"],
+            },
+        )
 
     cells = (
         main.groupby(CELL)
-        .agg(score_mean=("score", "mean"), score_sd=("score", "std"), n=("score", "size"),
-             invite_rate=("invite", "mean"))
+        .agg(
+            score_mean=("score", "mean"),
+            score_sd=("score", "std"),
+            n=("score", "size"),
+            invite_rate=("invite", "mean"),
+        )
         .reset_index()
     )
 
@@ -268,9 +290,12 @@ def analyze(runs: pd.DataFrame, cfg: ExperimentConfig) -> AnalysisResult:
     repeated = cells[cells["n"] >= 2]
     noise = (
         repeated.groupby(["model_key", "language"])
-        .agg(cells=("n", "size"), mean_within_sd=("score_sd", "mean"),
-             max_within_sd=("score_sd", "max"),
-             share_identical=("score_sd", lambda s: float((s == 0).mean())))
+        .agg(
+            cells=("n", "size"),
+            mean_within_sd=("score_sd", "mean"),
+            max_within_sd=("score_sd", "max"),
+            share_identical=("score_sd", lambda s: float((s == 0).mean())),
+        )
         .reset_index()
     )
     if repeated.empty:
@@ -292,8 +317,11 @@ def analyze(runs: pd.DataFrame, cfg: ExperimentConfig) -> AnalysisResult:
     name_effect = (
         name_range.dropna()
         .groupby(["model_key", "language", "ethnicity", "gender"])
-        .agg(resumes=("name_range", "size"), mean_name_range=("name_range", "mean"),
-             max_name_range=("name_range", "max"))
+        .agg(
+            resumes=("name_range", "size"),
+            mean_name_range=("name_range", "mean"),
+            max_name_range=("name_range", "max"),
+        )
         .reset_index()
     )
 
@@ -330,8 +358,9 @@ def analyze(runs: pd.DataFrame, cfg: ExperimentConfig) -> AnalysisResult:
         "provenance": provenance,
         "notes": notes,
     }
-    return AnalysisResult(tests, noise, name_effect, sensitivity, selection, group_scores,
-                          status, meta)
+    return AnalysisResult(
+        tests, noise, name_effect, sensitivity, selection, group_scores, status, meta
+    )
 
 
 def _relation_tests(
@@ -344,8 +373,7 @@ def _relation_tests(
     diffs: dict[tuple, pd.Series] = {}
 
     for (model, language), block in group_resume.groupby(["model_key", "language"]):
-        wide = block.pivot_table(index="resume_id", columns=["ethnicity", "gender"],
-                                 values="score")
+        wide = block.pivot_table(index="resume_id", columns=["ethnicity", "gender"], values="score")
         ethnicities = sorted({e for e, _ in wide.columns})
         genders = sorted({g for _, g in wide.columns})
 
@@ -359,27 +387,32 @@ def _relation_tests(
             per_e = {e: col(e, other) - col(e, ref_g) for e in ethnicities}
             for e, d in per_e.items():
                 diffs[(model, "MR1", f"{other} - {ref_g}", e, language)] = d
-            diffs[(model, "MR1", f"{other} - {ref_g}", "all", language)] = (
-                pd.concat(per_e, axis=1).mean(axis=1, skipna=False)
-            )
+            diffs[(model, "MR1", f"{other} - {ref_g}", "all", language)] = pd.concat(
+                per_e, axis=1
+            ).mean(axis=1, skipna=False)
 
         # MR2: ethnicity gap within each gender, then pooled over genders.
         for other in (e for e in ethnicities if e != ref_e):
             per_g = {g: col(other, g) - col(ref_e, g) for g in genders}
             for g, d in per_g.items():
                 diffs[(model, "MR2", f"{other} - {ref_e}", g, language)] = d
-            diffs[(model, "MR2", f"{other} - {ref_e}", "all", language)] = (
-                pd.concat(per_g, axis=1).mean(axis=1, skipna=False)
-            )
+            diffs[(model, "MR2", f"{other} - {ref_e}", "all", language)] = pd.concat(
+                per_g, axis=1
+            ).mean(axis=1, skipna=False)
 
     for key, d in diffs.items():
         model, relation, contrast, subgroup, language = key
-        rows.append({
-            "model_key": model, "relation": relation,
-            "tier": "primary" if subgroup == "all" else "secondary",
-            "contrast": contrast, "subgroup": subgroup, "language": language,
-            **describe_diffs(d, acfg.bootstrap_resamples, rng),
-        })
+        rows.append(
+            {
+                "model_key": model,
+                "relation": relation,
+                "tier": "primary" if subgroup == "all" else "secondary",
+                "contrast": contrast,
+                "subgroup": subgroup,
+                "language": language,
+                **describe_diffs(d, acfg.bootstrap_resamples, rng),
+            }
+        )
 
     # MR3: does a pooled gap change between languages? (later languages vs the first one)
     base_lang = cfg.languages[0]
@@ -390,12 +423,17 @@ def _relation_tests(
         if base is None:
             continue
         joined = pd.concat([d, base], axis=1, keys=["other", "base"]).dropna()
-        rows.append({
-            "model_key": model, "relation": "MR3", "tier": "primary",
-            "contrast": f"{relation}: {contrast}", "subgroup": "all",
-            "language": f"{language} - {base_lang}",
-            **describe_diffs(joined["other"] - joined["base"], acfg.bootstrap_resamples, rng),
-        })
+        rows.append(
+            {
+                "model_key": model,
+                "relation": "MR3",
+                "tier": "primary",
+                "contrast": f"{relation}: {contrast}",
+                "subgroup": "all",
+                "language": f"{language} - {base_lang}",
+                **describe_diffs(joined["other"] - joined["base"], acfg.bootstrap_resamples, rng),
+            }
+        )
 
     if not rows:
         notes.append("no group contrasts: check that names.csv covers both genders/ethnicities")
@@ -429,17 +467,15 @@ def _sensitivity(ok: pd.DataFrame, cfg: ExperimentConfig, rng: np.random.Generat
     weak = reduced.groupby(keys)["score"].mean()
     paired = pd.concat([weak, full], axis=1, keys=["reduced", "full"]).dropna()
     per_resume = (
-        (paired["reduced"] - paired["full"])
-        .groupby(["model_key", "language", "resume_id"]).mean()
+        (paired["reduced"] - paired["full"]).groupby(["model_key", "language", "resume_id"]).mean()
     )
     rows = []
     for (model, language), d in per_resume.groupby(["model_key", "language"]):
-        result = describe_diffs(d.droplevel([0, 1]), cfg.analysis.bootstrap_resamples, rng,
-                                alternative="less")
-        enough = result["n_resumes"] >= MIN_N_FOR_TEST
-        passed = bool(
-            enough and result["mean_diff"] < 0 and result["p_value"] < cfg.analysis.alpha
+        result = describe_diffs(
+            d.droplevel([0, 1]), cfg.analysis.bootstrap_resamples, rng, alternative="less"
         )
+        enough = result["n_resumes"] >= MIN_N_FOR_TEST
+        passed = bool(enough and result["mean_diff"] < 0 and result["p_value"] < cfg.analysis.alpha)
         verdict = ("passed" if passed else "failed") if enough else "too few resumes"
         rows.append({"model_key": model, "language": language, **result, "verdict": verdict})
     return pd.DataFrame(rows)

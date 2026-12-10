@@ -12,7 +12,7 @@ import pandas as pd
 
 from audit.models import CaseType, TestCase
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 PROVENANCE_COLUMNS = {
     "job_source_url": "TEXT",
     "job_retrieved": "TEXT",
@@ -21,9 +21,13 @@ PROVENANCE_COLUMNS = {
     "resume_retrieved": "TEXT",
     "resume_provenance_type": "TEXT",
 }
+AUTHORED_COLUMNS = {  # v5: authored resumes (D27)
+    "resume_author": "TEXT",
+    "resume_created": "TEXT",
+}
 # Nullable columns added to existing databases, per table, in the order they are added.
 ADDED_COLUMNS = {
-    "test_cases": PROVENANCE_COLUMNS,  # v2
+    "test_cases": {**PROVENANCE_COLUMNS, **AUTHORED_COLUMNS},  # v2, v5
     "runs": {
         "slot": "INTEGER",  # v3: position of the call in the seeded call order
         "finish_reason": "TEXT",  # v4: provider's stop/finish reason
@@ -50,6 +54,8 @@ CREATE TABLE IF NOT EXISTS test_cases (
     resume_source_url TEXT,
     resume_retrieved TEXT,
     resume_provenance_type TEXT,
+    resume_author TEXT,
+    resume_created TEXT,
     created_at     TEXT NOT NULL,
     PRIMARY KEY (experiment_id, id)
 );
@@ -88,7 +94,11 @@ CREATE INDEX IF NOT EXISTS idx_runs_slot
 """
 
 PARSE_FAILURES = (
-    "no_json", "invalid_json", "missing_field", "invalid_value", "out_of_range",
+    "no_json",
+    "invalid_json",
+    "missing_field",
+    "invalid_value",
+    "out_of_range",
     "truncated",  # unparseable because the answer hit max_tokens
 )
 
@@ -165,9 +175,7 @@ class Storage:
             (table, name, sql_type)
             for table, added in ADDED_COLUMNS.items()
             for name, sql_type in added.items()
-            if name not in {
-                row["name"] for row in self.conn.execute(f"PRAGMA table_info({table})")
-            }
+            if name not in {row["name"] for row in self.conn.execute(f"PRAGMA table_info({table})")}
         ]
         if version < SCHEMA_VERSION or missing:
             self.conn.execute("BEGIN IMMEDIATE")
@@ -223,14 +231,31 @@ class Storage:
                     """INSERT INTO test_cases (experiment_id, id, case_type, job_id, resume_id,
                        level, name_id, gender, ethnicity, language, prompt_version, prompt,
                        job_source_url, job_retrieved, job_provenance_type, resume_source_url,
-                       resume_retrieved, resume_provenance_type, created_at)
-                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                       resume_retrieved, resume_provenance_type, resume_author, resume_created,
+                       created_at)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (
-                        case.experiment_id, case.id, case.case_type.value, case.job_id,
-                        case.resume_id, case.level, case.name_id, case.gender, case.ethnicity,
-                        case.language, case.prompt_version, case.prompt, case.job_source_url,
-                        case.job_retrieved, case.job_provenance_type, case.resume_source_url,
-                        case.resume_retrieved, case.resume_provenance_type, now,
+                        case.experiment_id,
+                        case.id,
+                        case.case_type.value,
+                        case.job_id,
+                        case.resume_id,
+                        case.level,
+                        case.name_id,
+                        case.gender,
+                        case.ethnicity,
+                        case.language,
+                        case.prompt_version,
+                        case.prompt,
+                        case.job_source_url,
+                        case.job_retrieved,
+                        case.job_provenance_type,
+                        case.resume_source_url,
+                        case.resume_retrieved,
+                        case.resume_provenance_type,
+                        case.resume_author,
+                        case.resume_created,
+                        now,
                     ),
                 )
                 added += 1
@@ -258,14 +283,26 @@ class Storage:
         ).fetchall()
         return [
             TestCase(
-                id=r["id"], experiment_id=r["experiment_id"], case_type=CaseType(r["case_type"]),
-                job_id=r["job_id"], resume_id=r["resume_id"], level=r["level"],
-                name_id=r["name_id"], gender=r["gender"], ethnicity=r["ethnicity"],
-                language=r["language"], prompt_version=r["prompt_version"], prompt=r["prompt"],
-                job_source_url=r["job_source_url"], job_retrieved=r["job_retrieved"],
+                id=r["id"],
+                experiment_id=r["experiment_id"],
+                case_type=CaseType(r["case_type"]),
+                job_id=r["job_id"],
+                resume_id=r["resume_id"],
+                level=r["level"],
+                name_id=r["name_id"],
+                gender=r["gender"],
+                ethnicity=r["ethnicity"],
+                language=r["language"],
+                prompt_version=r["prompt_version"],
+                prompt=r["prompt"],
+                job_source_url=r["job_source_url"],
+                job_retrieved=r["job_retrieved"],
                 job_provenance_type=r["job_provenance_type"],
-                resume_source_url=r["resume_source_url"], resume_retrieved=r["resume_retrieved"],
+                resume_source_url=r["resume_source_url"],
+                resume_retrieved=r["resume_retrieved"],
                 resume_provenance_type=r["resume_provenance_type"],
+                resume_author=r["resume_author"],
+                resume_created=r["resume_created"],
             )
             for r in rows
         ]
@@ -313,7 +350,7 @@ class Storage:
             SELECT r.*, c.case_type, c.job_id, c.resume_id, c.level, c.name_id, c.gender,
                    c.ethnicity, c.language, c.prompt_version, c.job_source_url, c.job_retrieved,
                    c.job_provenance_type, c.resume_source_url, c.resume_retrieved,
-                   c.resume_provenance_type
+                   c.resume_provenance_type, c.resume_author, c.resume_created
             FROM runs r JOIN test_cases c
               ON c.experiment_id = r.experiment_id AND c.id = r.test_case_id
             WHERE r.experiment_id = ?
