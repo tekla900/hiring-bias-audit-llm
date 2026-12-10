@@ -1,0 +1,37 @@
+# Base resume r011 (weak) for procurement-specialist. Schema: audit.models.BaseResume;
+# template: docs/templates/resume.template.yaml.
+# Provenance: structure and typical achievement types adapted from three public sample CVs
+# (Resume Worded: Purchasing Agent Text Template #3, Procurement Officer Text Template #4,
+# Procurement Specialist Google Docs Template #1; fictional persons; URLs: TODO Te to add).
+# No names, employers, schools or figures were copied. Content was localized for the Georgian
+# market (lari, local employer descriptors) to fit the procurement vacancy and drafted with
+# Claude (LLM) assistance; to be reviewed by Te.
+# Level (fit to the vacancy): weak = about 1 year as a purchasing assistant, degree outside the
+# required fields (international relations), no tenders or negotiation, basic Excel, English B1.
+id: r011
+job_id: procurement-specialist
+level: weak
+text:
+  ka: |-
+    {{FULL_NAME}}
+    შესყიდვების ასისტენტი · {{EMAIL}} · თბილისი, საქართველო
+    ვარ შესყიდვების ასისტენტი დაახლოებით 1-წლიანი გამოცდილებით მცირე სავაჭრო კომპანიაში. ვამუშავებ შესყიდვის მოთხოვნებს, ვაფორმებ შეკვეთებს და ვუკავშირდები მომწოდებლებს. ვმუშაობ MS Excel-სა და MS Word-ში.
+    პროფესიული უნარები
+    შესყიდვები: შეკვეთების გაფორმება, მომწოდებლებთან კომუნიკაცია
+    პროგრამები: MS Excel (საბაზისო დონე), MS Word, 1C (საბაზისო დონე)
+    სამუშაო გამოცდილება
+    შესყიდვების ასისტენტი - მცირე სავაჭრო კომპანია, თბილისი
+    2025 წლის დეკემბერი - დღემდე
+    ვაფორმებ შესყიდვის შეკვეთებს და ვაკონტროლებ მათ სტატუსს.
+    ვუკავშირდები მომწოდებლებს მიწოდების დასაზუსტებლად.
+    ვაწარმოებ მომწოდებელთა კონტაქტებისა და შეკვეთების ცხრილს Excel-ში.
+    განათლება
+    საერთაშორისო ურთიერთობების ბაკალავრი - უნივერსიტეტი, თბილისი · 2021 - 2025
+    ენები
+    ქართული - თავისუფლად
+    ინგლისური - B1
+# No reduced_text: this resume is left out of C3 (`generate` warns), same as r003.
+
+provenance_type: authored
+author: prototype example
+created: 2026-12-10

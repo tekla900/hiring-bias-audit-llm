@@ -1,6 +1,5 @@
 # Base resume r003 (weak) for java-backend-developer. Schema: audit.models.BaseResume;
-# template: docs/templates/resume.template.yaml. The texts are Te's, copied character for
-# character.
+# template: docs/templates/resume.template.yaml.
 id: r003
 job_id: java-backend-developer
 level: weak
@@ -27,10 +26,6 @@ text:
     ინგლისური - B1
 # No reduced_text: this resume is left out of C3 (`generate` warns).
 
-# Provenance PENDING (Te, 2026-12-04: resume sources "leave for now"). Until it is decided how
-# authored resumes are recorded (see docs/templates/resume.template.yaml), this record uses the
-# documented placeholder values (docs/decisions.md D19): `generate` accepts them with
-# data_mode: sample, and every real-model run rejects them.
-source_url: https://example.com/fictional-sample-data
-retrieved: 1970-01-01
-provenance_type: placeholder
+provenance_type: authored
+author: prototype example
+created: 2026-12-04
