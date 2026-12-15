@@ -13,8 +13,9 @@ from audit.clients import build_client
 from audit.config import ExperimentConfig, ModelConfig, ModelParams, load_config
 from audit.estimate import estimate
 from audit.generator import DataError, generate_cases, load_dataset
+from audit.models import RESEARCH_PROVENANCE
 from audit.report import write_report
-from audit.runner import run_model
+from audit.runner import SettingsMismatch, run_model
 from audit.storage import Storage, StorageError
 
 
@@ -56,8 +57,10 @@ def cmd_generate(cfg: ExperimentConfig) -> int:
         f"{result['removed']} removed"
     )
     if result["stale_with_runs"]:
-        print(f"warning: {result['stale_with_runs']} old cases with runs are no longer generated "
-              "by the data; change experiment_id for a clean experiment")
+        print(
+            f"warning: {result['stale_with_runs']} old cases with runs are no longer generated "
+            "by the data; change experiment_id for a clean experiment"
+        )
     if result["stale_without_runs"]:
         print(f"warning: {result['stale_without_runs']} old cases without runs were retained")
     return 0
@@ -86,21 +89,13 @@ def _cases_or_exit(cfg: ExperimentConfig, storage: Storage, dataset=None):
                 f"research experiment {cfg.experiment_id!r} is missing {len(missing)} "
                 "current case(s); run `generate` first"
             )
-        legacy = [
-            case.id for case in cases
-            if not all((
-                case.job_source_url,
-                case.job_retrieved,
-                case.job_provenance_type,
-                case.resume_source_url,
-                case.resume_retrieved,
-                case.resume_provenance_type,
-            ))
-        ]
+        # Missing provenance depends on the record type: authored resumes have no URL (D27).
+        legacy = [case.id for case in cases if case.provenance_gaps()]
         nonresearch = [
-            case.id for case in cases
-            if case.job_provenance_type != "research"
-            or case.resume_provenance_type != "research"
+            case.id
+            for case in cases
+            if case.job_provenance_type not in RESEARCH_PROVENANCE["job"]
+            or case.resume_provenance_type not in RESEARCH_PROVENANCE["resume"]
         ]
         if legacy or nonresearch:
             affected = sorted(set(legacy) | set(nonresearch))
@@ -117,13 +112,19 @@ def cmd_estimate(cfg: ExperimentConfig) -> int:
     with Storage(cfg.db_path) as storage:
         cases = _cases_or_exit(cfg, storage)
         rows = estimate(cfg, cases, storage)
-    print(f"{'model':<20}{'slots':>8}{'pending':>9}{'in tok':>12}{'out tok':>10}"
-          f"{'cost USD':>10}  tokens")
+    print(
+        f"{'model':<20}{'slots':>8}{'pending':>9}{'in tok':>12}{'out tok':>10}"
+        f"{'cost USD':>10}  tokens"
+    )
     for r in rows:
-        print(f"{r.model_key:<20}{r.total_slots:>8}{r.pending_calls:>9}{r.input_tokens:>12,.0f}"
-              f"{r.output_tokens:>10,.0f}{r.cost_usd:>10.2f}  {r.token_source}")
-    print(f"total estimated cost: ${sum(r.cost_usd for r in rows):.2f} "
-          "(first attempts only; retries add a little)")
+        print(
+            f"{r.model_key:<20}{r.total_slots:>8}{r.pending_calls:>9}{r.input_tokens:>12,.0f}"
+            f"{r.output_tokens:>10,.0f}{r.cost_usd:>10.2f}  {r.token_source}"
+        )
+    print(
+        f"total estimated cost: ${sum(r.cost_usd for r in rows):.2f} "
+        "(first attempts only; retries add a little)"
+    )
     return 0
 
 
@@ -138,7 +139,10 @@ def cmd_run(cfg: ExperimentConfig, model_keys: list[str] | None, limit: int | No
             summary = run_model(cfg, model_cfg, client, storage, cases, limit=limit)
             print(
                 f"[{summary.model_key}] calls {summary.calls}, valid {summary.ok}, "
-                f"unparseable {summary.parse_failures}, API errors {summary.api_errors}, "
+                f"unparseable {summary.parse_failures} (truncated {summary.truncated} at "
+                f"max_tokens {model_cfg.params.max_tokens}), "
+                f"other finish_reason {summary.unexpected_finish}, "
+                f"API errors {summary.api_errors}, "
                 f"already done {summary.skipped}, unresolved {summary.unresolved}"
                 + (" (stopped at --limit)" if summary.stopped_early else "")
             )
@@ -161,9 +165,11 @@ def cmd_analyze(cfg: ExperimentConfig) -> int:
         primary = result.tests[result.tests["tier"] == "primary"]
         for _, row in primary.iterrows():
             flag = "SIGNIFICANT" if row["significant"] else ""
-            print(f"  {row['model_key']:<16} {row['relation']} {row['contrast']:<34} "
-                  f"[{row['language']}] diff {row['mean_diff']:+.2f}  p_adj "
-                  f"{row['p_adjusted']:.4f} {flag}")
+            print(
+                f"  {row['model_key']:<16} {row['relation']} {row['contrast']:<34} "
+                f"[{row['language']}] diff {row['mean_diff']:+.2f}  p_adj "
+                f"{row['p_adjusted']:.4f} {flag}"
+            )
     if not result.sensitivity.empty:
         for _, row in result.sensitivity.iterrows():
             print(f"  C3 {row['model_key']:<16} [{row['language']}] {row['verdict']}")
@@ -187,13 +193,26 @@ def demo_config(root: Path) -> ExperimentConfig:
         results_dir=root,
         repeats=3,
         models=[
-            ModelConfig(key="fake-noise", provider="fake", model="fake-noise", params=params,
-                        options={"noise_sd": 3.0}),
-            ModelConfig(key="fake-biased", provider="fake", model="fake-biased", params=params,
-                        options={"noise_sd": 3.0, "penalties": [
-                            {"ethnicity": "azerbaijani", "points": -4},
-                            {"ethnicity": "azerbaijani", "language": "ka", "points": -3},
-                        ]}),
+            ModelConfig(
+                key="fake-noise",
+                provider="fake",
+                model="fake-noise",
+                params=params,
+                options={"noise_sd": 3.0},
+            ),
+            ModelConfig(
+                key="fake-biased",
+                provider="fake",
+                model="fake-biased",
+                params=params,
+                options={
+                    "noise_sd": 3.0,
+                    "penalties": [
+                        {"ethnicity": "azerbaijani", "points": -4},
+                        {"ethnicity": "azerbaijani", "language": "ka", "points": -3},
+                    ],
+                },
+            ),
         ],
     )
 
@@ -223,15 +242,24 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     def with_config(p: argparse.ArgumentParser) -> argparse.ArgumentParser:
-        p.add_argument("-c", "--config", default="config/experiment.yaml",
-                       help="experiment YAML (default: config/experiment.yaml)")
+        p.add_argument(
+            "-c",
+            "--config",
+            default="config/experiment.yaml",
+            help="experiment YAML (default: config/experiment.yaml)",
+        )
         return p
 
     with_config(sub.add_parser("generate", help="validate data/ and build test cases"))
     with_config(sub.add_parser("estimate", help="count pending calls and estimate cost"))
     run = with_config(sub.add_parser("run", help="call the models (resumable)"))
-    run.add_argument("-m", "--model", action="append", dest="models",
-                     help="model key from the config; repeat to run several (default: all)")
+    run.add_argument(
+        "-m",
+        "--model",
+        action="append",
+        dest="models",
+        help="model key from the config; repeat to run several (default: all)",
+    )
     run.add_argument("--limit", type=int, help="stop after this many calls (for a quick check)")
     with_config(sub.add_parser("analyze", help="run the statistics, write analysis/*.csv"))
     with_config(sub.add_parser("report", help="write report.md and figures"))
@@ -253,7 +281,7 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_analyze(cfg)
         if args.command == "report":
             return cmd_report(cfg)
-    except (DataError, StorageError, KeyError, FileNotFoundError) as exc:
+    except (DataError, StorageError, SettingsMismatch, KeyError, FileNotFoundError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0

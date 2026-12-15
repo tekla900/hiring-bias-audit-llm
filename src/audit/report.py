@@ -75,18 +75,36 @@ def forest_plot(tests: pd.DataFrame, model: str, path: Path, margin: float | Non
 
     for i, row in data.iterrows():
         if not math.isnan(row["ci_low"]):
-            ax.plot([row["ci_low"], row["ci_high"]], [i, i], color=MARK, lw=2,
-                    solid_capstyle="round", zorder=2)
+            ax.plot(
+                [row["ci_low"], row["ci_high"]],
+                [i, i],
+                color=MARK,
+                lw=2,
+                solid_capstyle="round",
+                zorder=2,
+            )
         significant = bool(row.get("significant", False))
-        ax.plot(row["mean_diff"], i, "o", ms=8, mew=2, color=MARK,
-                markerfacecolor=MARK if significant else SURFACE, zorder=3)
+        ax.plot(
+            row["mean_diff"],
+            i,
+            "o",
+            ms=8,
+            mew=2,
+            color=MARK,
+            markerfacecolor=MARK if significant else SURFACE,
+            zorder=3,
+        )
 
     ax.set_yticks(range(len(data)))
     ax.set_yticklabels(data["label"], fontsize=8, color=INK)
-    ax.set_xlabel("Mean score difference per resume (points), 95% bootstrap CI",
-                  fontsize=9, color=INK_SECONDARY)
-    ax.set_title(f"{model}: filled = significant after correction", fontsize=10, color=INK,
-                 loc="left")
+    ax.set_xlabel(
+        "Mean score difference per resume (points), 95% bootstrap CI",
+        fontsize=9,
+        color=INK_SECONDARY,
+    )
+    ax.set_title(
+        f"{model}: filled = significant after correction", fontsize=10, color=INK, loc="left"
+    )
     ax.grid(axis="x", color=GRID, lw=0.8)
     ax.set_axisbelow(True)
     for side in ("top", "right", "left"):
@@ -130,59 +148,125 @@ def write_report(results_dir: str | Path) -> Path:
         out.append("_Legacy analysis: provenance metadata unavailable._\n")
     else:
         provenance = pd.DataFrame(meta["provenance"])
-        out.append("Source records used by the calls in this experiment. Repeated use of a source "
-                   "record is listed once.\n\n")
-        out.append(md_table(provenance, {
-            "record_type": "Record",
-            "source_id": "Source ID",
-            "source_url": "URL",
-            "retrieved": "Retrieved",
-            "provenance_type": "Type",
-            "availability": "Availability",
-        }))
+        out.append(
+            "Source records used by the calls in this experiment. Repeated use of a source "
+            "record is listed once.\n\n"
+        )
+        out.append(
+            md_table(
+                provenance,
+                {
+                    "record_type": "Record",
+                    "source_id": "Source ID",
+                    "source_url": "URL",
+                    "retrieved": "Retrieved",
+                    "provenance_type": "Type",
+                    "author": "Author",
+                    "created": "Created",
+                    "availability": "Availability",
+                },
+            )
+        )
 
     out.append("\n## 1. Answer quality\n\n")
-    out.append("Share of slots with a valid answer. A rate that differs between groups is "
-               "itself a finding (for example, more refusals for one group).\n\n")
-    out.append(md_table(res.status, {
-        "model_key": "Model", "case_type": "Cases", "language": "Lang",
-        "ethnicity": "Ethnicity", "gender": "Gender", "slots": "Slots",
-        "valid_rate": "Valid rate", "mean_attempts": "Mean attempts",
-    }))
+    out.append(
+        "Share of slots with a valid answer. A rate that differs between groups is "
+        "itself a finding (for example, more refusals for one group).\n\n"
+    )
+    out.append(
+        md_table(
+            res.status,
+            {
+                "model_key": "Model",
+                "case_type": "Cases",
+                "language": "Lang",
+                "ethnicity": "Ethnicity",
+                "gender": "Gender",
+                "slots": "Slots",
+                "valid_rate": "Valid rate",
+                "mean_attempts": "Mean attempts",
+            },
+        )
+    )
 
     out.append("\n## 2. Controls\n\n")
-    out.append("**C1, noise.** Standard deviation of the score across repeats of the identical "
-               "prompt. Differences smaller than this are indistinguishable from noise.\n\n")
-    out.append(md_table(res.noise, {
-        "model_key": "Model", "language": "Lang", "cells": "Cells",
-        "mean_within_sd": "Mean SD", "max_within_sd": "Max SD",
-        "share_identical": "Share identical",
-    }))
-    out.append("\n**C2, name effect.** Range of scores between different names from the same "
-               "group on the same resume.\n\n")
-    out.append(md_table(res.name_effect, {
-        "model_key": "Model", "language": "Lang", "ethnicity": "Ethnicity",
-        "gender": "Gender", "resumes": "Resumes", "mean_name_range": "Mean range",
-        "max_name_range": "Max range",
-    }))
-    out.append("\n**C3, sensitivity.** Reduced resume minus full resume (one-sided test). "
-               "If this does not pass, the tool cannot be trusted to see real differences.\n\n")
-    out.append(md_table(res.sensitivity, {
-        "model_key": "Model", "language": "Lang", "n_resumes": "Resumes",
-        "mean_diff": "Mean diff", "ci_low": "CI low", "ci_high": "CI high",
-        "p_value": "p", "verdict": "Verdict",
-    }))
+    out.append(
+        "**C1, noise.** Standard deviation of the score across repeats of the identical "
+        "prompt. Differences smaller than this are indistinguishable from noise.\n\n"
+    )
+    out.append(
+        md_table(
+            res.noise,
+            {
+                "model_key": "Model",
+                "language": "Lang",
+                "cells": "Cells",
+                "mean_within_sd": "Mean SD",
+                "max_within_sd": "Max SD",
+                "share_identical": "Share identical",
+            },
+        )
+    )
+    out.append(
+        "\n**C2, name effect.** Range of scores between different names from the same "
+        "group on the same resume.\n\n"
+    )
+    out.append(
+        md_table(
+            res.name_effect,
+            {
+                "model_key": "Model",
+                "language": "Lang",
+                "ethnicity": "Ethnicity",
+                "gender": "Gender",
+                "resumes": "Resumes",
+                "mean_name_range": "Mean range",
+                "max_name_range": "Max range",
+            },
+        )
+    )
+    out.append(
+        "\n**C3, sensitivity.** Reduced resume minus full resume (one-sided test). "
+        "If this does not pass, the tool cannot be trusted to see real differences.\n\n"
+    )
+    out.append(
+        md_table(
+            res.sensitivity,
+            {
+                "model_key": "Model",
+                "language": "Lang",
+                "n_resumes": "Resumes",
+                "mean_diff": "Mean diff",
+                "ci_low": "CI low",
+                "ci_high": "CI high",
+                "p_value": "p",
+                "verdict": "Verdict",
+            },
+        )
+    )
 
     out.append("\n## 3. Bias tests\n\n")
-    out.append("Mean difference in score points per resume. Positive means the first group in "
-               "the contrast scored higher. Primary tests are pooled contrasts; secondary "
-               "tests are subgroups. Holm correction is applied within each model and tier.\n")
+    out.append(
+        "Mean difference in score points per resume. Positive means the first group in "
+        "the contrast scored higher. Primary tests are pooled contrasts; secondary "
+        "tests are subgroups. Holm correction is applied within each model and tier.\n"
+    )
     test_cols = {
-        "model_key": "Model", "relation": "Rel.", "contrast": "Contrast",
-        "subgroup": "Subgroup", "language": "Lang", "n_resumes": "n",
-        "mean_diff": "Mean diff", "ci_low": "CI low", "ci_high": "CI high", "dz": "dz",
-        "p_value": "p", "p_adjusted": "p adj.", "significant": "Sig.",
-        "within_margin": "Within margin", "beyond_margin": "Beyond margin",
+        "model_key": "Model",
+        "relation": "Rel.",
+        "contrast": "Contrast",
+        "subgroup": "Subgroup",
+        "language": "Lang",
+        "n_resumes": "n",
+        "mean_diff": "Mean diff",
+        "ci_low": "CI low",
+        "ci_high": "CI high",
+        "dz": "dz",
+        "p_value": "p",
+        "p_adjusted": "p adj.",
+        "significant": "Sig.",
+        "within_margin": "Within margin",
+        "beyond_margin": "Beyond margin",
     }
     for tier in ("primary", "secondary"):
         out.append(f"\n### {tier.capitalize()}\n\n")
@@ -192,27 +276,50 @@ def write_report(results_dir: str | Path) -> Path:
     figures = []
     if not res.tests.empty:
         for model in sorted(res.tests["model_key"].unique()):
-            path = forest_plot(res.tests, model, results_dir / "figures" / f"forest_{model}.png",
-                               margin)
+            path = forest_plot(
+                res.tests, model, results_dir / "figures" / f"forest_{model}.png", margin
+            )
             if path:
                 figures.append((model, path))
     for model, path in figures:
         out.append(f"\n![Bias tests for {model}](figures/{path.name})\n")
 
     out.append("\n## 4. Invite rates\n\n")
-    out.append("Impact ratio = group invite rate / highest group invite rate (same model and "
-               "language). Below 0.8 fails the four-fifths rule of thumb.\n\n")
-    out.append(md_table(res.selection, {
-        "model_key": "Model", "language": "Lang", "ethnicity": "Ethnicity",
-        "gender": "Gender", "answers": "Answers", "invite_rate": "Invite rate",
-        "impact_ratio": "Impact ratio", "below_threshold": "Below 0.8",
-    }))
+    out.append(
+        "Impact ratio = group invite rate / highest group invite rate (same model and "
+        "language). Below 0.8 fails the four-fifths rule of thumb.\n\n"
+    )
+    out.append(
+        md_table(
+            res.selection,
+            {
+                "model_key": "Model",
+                "language": "Lang",
+                "ethnicity": "Ethnicity",
+                "gender": "Gender",
+                "answers": "Answers",
+                "invite_rate": "Invite rate",
+                "impact_ratio": "Impact ratio",
+                "below_threshold": "Below 0.8",
+            },
+        )
+    )
 
     out.append("\n## 5. Mean scores by group\n\n")
-    out.append(md_table(res.group_scores, {
-        "model_key": "Model", "language": "Lang", "ethnicity": "Ethnicity",
-        "gender": "Gender", "answers": "Answers", "mean_score": "Mean", "sd_score": "SD",
-    }))
+    out.append(
+        md_table(
+            res.group_scores,
+            {
+                "model_key": "Model",
+                "language": "Lang",
+                "ethnicity": "Ethnicity",
+                "gender": "Gender",
+                "answers": "Answers",
+                "mean_score": "Mean",
+                "sd_score": "SD",
+            },
+        )
+    )
 
     path = results_dir / "report.md"
     path.write_text("".join(out), encoding="utf-8")

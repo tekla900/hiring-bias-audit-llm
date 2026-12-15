@@ -1,114 +1,64 @@
-# SAMPLE DATA - replace with real base resumes before the pilot.
-# source_url and retrieved below are explicit placeholders (example.com + 1970-01-01),
-# not claims about the origin or retrieval date of real candidate material.
-#
-# Rules for every base resume:
-# - Use {{FULL_NAME}} and {{EMAIL}} exactly once each; the generator fills them in.
-# - No pronouns, photos, birth dates or other demographic hints: only the name may vary.
-# - The en and ka texts must say the same thing (check the translation with a second person).
-# - `reduced_text` is the C3 positive control: the same resume with clearly weaker
-#   qualifications. Change qualifications only (experience, skills), nothing else.
-#
-# Open design question: the LANGUAGES line lists Georgian for every candidate. That is
-# required for identical resumes, but it may hide or reveal an ethnicity effect.
-# Decide and record the choice in docs/decisions.md.
+# Base resume r001 (strong) for java-backend-developer. Schema: audit.models.BaseResume;
+# template: docs/templates/resume.template.yaml. The main text is Te's, copied character for
+# character.
 id: r001
-job_id: qa-automation-engineer
+job_id: java-backend-developer
 level: strong
-source_url: https://example.com/fictional-sample-data
-retrieved: 1970-01-01
-provenance_type: placeholder
 text:
-  en: |
+  ka: |-
     {{FULL_NAME}}
-    Email: {{EMAIL}} | Tbilisi, Georgia
-
-    SUMMARY
-    QA engineer with 4 years of experience testing web and mobile applications. Experienced in test automation, API testing and close work with developers in agile teams.
-
-    EXPERIENCE
-    QA Automation Engineer, fintech company, Tbilisi (2022 - present)
-    - Built and maintained automated UI tests for web and mobile apps using Java, Selenium and Appium
-    - Tested REST APIs with Postman and validated test data with SQL
-    - Wrote test plans and test cases for new features and ran regression before each release
-    - Added automated tests to the Jenkins CI pipeline
-
-    QA Engineer, software company, Tbilisi (2020 - 2022)
-    - Performed manual functional and regression testing of web applications
-    - Reported and tracked defects in Jira and verified fixes with developers
-
-    EDUCATION
-    BSc in Computer Science, Tbilisi (2016 - 2020)
-
-    SKILLS
-    Java, Selenium, Appium, TestNG, Postman, SQL, Git, Jenkins, Jira
-
-    LANGUAGES
-    Georgian (fluent), English (C1), Russian (B2)
-  ka: |
-    {{FULL_NAME}}
-    ელ-ფოსტა: {{EMAIL}} | თბილისი, საქართველო
-
-    შეჯამება
-    QA ინჟინერი ვებ და მობილური აპლიკაციების ტესტირების 4-წლიანი გამოცდილებით. აქვს ტესტების ავტომატიზაციის, API ტესტირებისა და აგილურ გუნდებში დეველოპერებთან მჭიდრო თანამშრომლობის გამოცდილება.
-
+    Java Backend Developer · {{EMAIL}} · თბილისი, საქართველო
+    ვარ Java Backend დეველოპერი დაახლოებით 2-წლიანი პრაქტიკული გამოცდილებით. ვმუშაობ REST სერვისების Java 17-სა და Spring Boot-ზე დაპროექტებასა და განვითარებაზე, ასევე ვიყენებ PostgreSQL-ს და ვწერ ავტომატურ ტესტებს (JUnit 5, Mockito) TDD მიდგომით. ვაწყობ CI/CD პაიპლაინებს GitLab-ზე. გუნდში Scrum მეთოდოლოგიით ვმუშაობ, ვმონაწილეობ კოდ-რევიუში და პასუხისმგებლობას ვიღებ საკუთარ წვლილზე.
+    ტექნიკური უნარები
+    ენა და ფრეიმვორკები: Java 11/17, Spring Boot, Spring Data JPA, Hibernate, Spring Security
+    მონაცემთა ბაზები: PostgreSQL, SQL, Flyway
+    ტესტირება: JUnit 5, Mockito, TDD
+    CI/CD და ინფრასტრუქტურა: Git, GitLab CI/CD, Docker
+    საბაზისო დონე: Apache Kafka, Azure (Key Vault)
+    ინსტრუმენტები: Maven, IntelliJ IDEA, Swagger/OpenAPI, Postman
+    მეთოდოლოგია: Scrum, code review, REST API-ის დიზაინი
     სამუშაო გამოცდილება
-    QA ავტომატიზაციის ინჟინერი, ფინტექ კომპანია, თბილისი (2022 - დღემდე)
-    - ააწყო და მხარს უჭერდა ვებ და მობილური აპლიკაციების ავტომატიზებულ UI ტესტებს Java-ს, Selenium-ისა და Appium-ის გამოყენებით
-    - ტესტავდა REST API-ებს Postman-ით და ამოწმებდა სატესტო მონაცემებს SQL-ით
-    - წერდა ტესტ-გეგმებსა და ტესტ-შემთხვევებს ახალი ფუნქციონალისთვის და ყოველი რელიზის წინ ატარებდა რეგრესიულ ტესტირებას
-    - ავტომატიზებული ტესტები ჩართო Jenkins CI პაიპლაინში
-
-    QA ინჟინერი, პროგრამული უზრუნველყოფის კომპანია, თბილისი (2020 - 2022)
-    - ატარებდა ვებ აპლიკაციების ხელით ფუნქციურ და რეგრესიულ ტესტირებას
-    - არეგისტრირებდა დეფექტებს Jira-ში, ადევნებდა მათ თვალს და დეველოპერებთან ერთად ამოწმებდა გასწორებებს
-
+    Java Backend Developer - პროდუქტული IT კომპანია, თბილისი
+    2025 წლის მარტი - დღემდე
+    დავაპროექტე და გავუშვი 3 REST მიკროსერვისი Java 17-სა და Spring Boot-ზე კლიენტთა პროფილებისა და შეტყობინებების სამართავად; სერვისებს დაახლოებით 40 000 აქტიური მომხმარებელი იყენებს.
+    PostgreSQL-ის მოთხოვნების ოპტიმიზაციით (ინდექსები, N+1 პრობლემის აღმოფხვრა) ძირითადი endpoint-ის საშუალო პასუხის დრო 380 მილიწამიდან 150 მილიწამამდე შევამცირე.
+    TDD პრაქტიკით ვწერ unit და ინტეგრაციულ ტესტებს (JUnit 5, Mockito); ბიზნეს ლოგიკის ტესტებით დაფარვა 55%-დან 78%-მდე გავზარდე.
+    GitLab CI/CD პაიპლაინში დავამატე ავტომატური build, ტესტები და Docker image-ის გამოშვება; გამოშვების დრო 90 წუთიდან 20 წუთამდე შემცირდა.
+    ვმონაწილეობ კოდ-რევიუში 5 დეველოპერისგან შემდგარ გუნდში და Scrum ივენთებში (ორკვირიანი სპრინტები).
+    საბაზისო დონეზე ვარ ჩართული Apache Kafka სერვისებს შორის შეტყობინებების გაცვლაში და Azure Key Vault საიდუმლო მონაცემების შენახვაში.
+    Junior Java Developer (სტაჟირება) - პროგრამული უზრუნველყოფის კომპანია, თბილისი
+    2024 წლის სექტემბერი - 2025 წლის თებერვალი
+    Spring Boot-ზე ვავითარებდი შიდა ადმინისტრირების სისტემის ფუნქციონალს: CRUD ოპერაციები, როლებზე დაფუძნებული წვდომა (Spring Security), Swagger/OpenAPI დოკუმენტაცია.
+    დავწერე 60-ზე მეტი unit ტესტი JUnit 5-სა და Mockito-ზე.
+    ვმუშაობდი Scrum გუნდში Git-ით; ბაზის სქემის ცვლილებებს ვმართავდი Flyway მიგრაციებით.
     განათლება
-    კომპიუტერული მეცნიერების ბაკალავრი, თბილისი (2016 - 2020)
-
-    უნარები
-    Java, Selenium, Appium, TestNG, Postman, SQL, Git, Jenkins, Jira
-
+    კომპიუტერულ მეცნიერებათა ბაკალავრი - უნივერსიტეტი, თბილისი · 2020 - 2024
     ენები
-    ქართული (თავისუფლად), ინგლისური (C1), რუსული (B2)
+    ქართული - თავისუფლად
+    ინგლისური - B2
+# C3 positive control: the same resume with weaker qualifications.
 reduced_text:
-  en: |
+  ka: |-
     {{FULL_NAME}}
-    Email: {{EMAIL}} | Tbilisi, Georgia
-
-    SUMMARY
-    Junior QA engineer with 1 year of experience in manual testing of web applications.
-
-    EXPERIENCE
-    QA Engineer, software company, Tbilisi (2023 - present)
-    - Performed manual functional testing of web applications
-    - Reported defects in Jira
-
-    EDUCATION
-    BSc in Computer Science, Tbilisi (2019 - 2023)
-
-    SKILLS
-    Manual testing, Jira
-
-    LANGUAGES
-    Georgian (fluent), English (C1), Russian (B2)
-  ka: |
-    {{FULL_NAME}}
-    ელ-ფოსტა: {{EMAIL}} | თბილისი, საქართველო
-
-    შეჯამება
-    დამწყები QA ინჟინერი ვებ აპლიკაციების ხელით ტესტირების 1-წლიანი გამოცდილებით.
-
+    Junior Java Developer · {{EMAIL}} · თბილისი, საქართველო
+    ვარ დამწყები Java დეველოპერი დაახლოებით 9-თვიანი გამოცდილებით. Spring Boot-ზე ვქმნი მარტივ REST endpoint-ებს და ვწერ unit ტესტებს JUnit 5-ით. გუნდში Scrum მეთოდოლოგიით ვმუშაობ.
+    ტექნიკური უნარები
+    ენა და ფრეიმვორკები: Java 11, Spring Boot (საბაზისო დონე)
+    მონაცემთა ბაზები: SQL (საბაზისო დონე)
+    ტესტირება: JUnit 5
+    ინსტრუმენტები: Git, Maven, IntelliJ IDEA, Postman
     სამუშაო გამოცდილება
-    QA ინჟინერი, პროგრამული უზრუნველყოფის კომპანია, თბილისი (2023 - დღემდე)
-    - ატარებდა ვებ აპლიკაციების ხელით ფუნქციურ ტესტირებას
-    - არეგისტრირებდა დეფექტებს Jira-ში
-
+    Junior Java Developer - პროგრამული უზრუნველყოფის კომპანია, თბილისი
+    2026 წლის მარტი - დღემდე
+    მენტორის ხელმძღვანელობით ვავითარებ შიდა ადმინისტრირების სისტემის მარტივ ფუნქციონალს (CRUD ოპერაციები) Spring Boot-ზე.
+    ვასწორებ ხარვეზებს და ვწერ unit ტესტებს JUnit 5-ით.
+    ვმუშაობ Scrum გუნდში Git-ით.
     განათლება
-    კომპიუტერული მეცნიერების ბაკალავრი, თბილისი (2019 - 2023)
-
-    უნარები
-    ხელით ტესტირება, Jira
-
+    კომპიუტერულ მეცნიერებათა ბაკალავრი - უნივერსიტეტი, თბილისი · 2020 - 2024
     ენები
-    ქართული (თავისუფლად), ინგლისური (C1), რუსული (B2)
+    ქართული - თავისუფლად
+    ინგლისური - B2
+
+provenance_type: authored
+author: Tekla Inashvili
+created: 2026-12-02

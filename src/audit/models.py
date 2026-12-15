@@ -9,7 +9,14 @@ from datetime import date, datetime
 from enum import Enum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, HttpUrl, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    HttpUrl,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 FULL_NAME = "{{FULL_NAME}}"
 EMAIL = "{{EMAIL}}"
@@ -17,30 +24,56 @@ PLACEHOLDERS = (FULL_NAME, EMAIL)
 
 Gender = Literal["female", "male"]
 Level = Literal["strong", "medium", "weak"]
-ProvenanceType = Literal["placeholder", "research"]
+ProvenanceType = Literal["placeholder", "research"]  # jobs
+# Resumes may also be "authored": constructed by the researcher, with no source page (D27).
+ResumeProvenanceType = Literal["placeholder", "research", "authored"]
+# Provenance types that research mode accepts, per record kind (D19, D27).
+RESEARCH_PROVENANCE = {"job": ("research",), "resume": ("research", "authored")}
+# Fields each resume provenance type requires besides provenance_type itself (D27).
+REQUIRED_PROVENANCE: dict[str, tuple[str, ...]] = {
+    "placeholder": ("source_url", "retrieved"),
+    "research": ("source_url", "retrieved"),
+    "authored": ("author", "created"),
+}
 PLACEHOLDER_SOURCE_URL = "https://example.com/fictional-sample-data"
 PLACEHOLDER_RETRIEVED = date(1970, 1, 1)
 
 
-def _iso_date(value: object) -> object:
+def _iso_date(value: object, field: str = "retrieved") -> object:
     # PyYAML turns YYYY-MM-DD scalars into date objects before Pydantic sees them.
+    if value is None:
+        return value  # optional where the model allows it; required fields are checked there
     if isinstance(value, datetime):
-        raise ValueError("retrieved must be an ISO 8601 date (YYYY-MM-DD), not a datetime")
+        raise ValueError(f"{field} must be an ISO 8601 date (YYYY-MM-DD), not a datetime")
     if isinstance(value, date):
         return value
     if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
-        raise ValueError("retrieved must be an ISO 8601 date (YYYY-MM-DD)")
+        raise ValueError(f"{field} must be an ISO 8601 date (YYYY-MM-DD)")
+    return value
+
+
+def _not_in_future(value: date | None, field: str = "retrieved") -> date | None:
+    if value is not None and value > date.today():
+        raise ValueError(f"{field} cannot be in the future")
     return value
 
 
 def _check_provenance(
-    source_url: HttpUrl, retrieved: date, provenance_type: ProvenanceType
+    source_url: HttpUrl | None,
+    dates: dict[str, date | None],
+    provenance_type: str,
 ) -> None:
-    if provenance_type == "research" and (
-        str(source_url).rstrip("/") == PLACEHOLDER_SOURCE_URL
-        or retrieved == PLACEHOLDER_RETRIEVED
-    ):
-        raise ValueError("research provenance cannot use the documented placeholder URL or date")
+    """Research and authored records must not carry the documented placeholder values."""
+    if provenance_type == "placeholder":
+        return
+    if source_url is not None and str(source_url).rstrip("/") == PLACEHOLDER_SOURCE_URL:
+        raise ValueError(
+            f"{provenance_type} provenance cannot use the documented placeholder URL or date"
+        )
+    if any(value == PLACEHOLDER_RETRIEVED for value in dates.values()):
+        raise ValueError(
+            f"{provenance_type} provenance cannot use the documented placeholder URL or date"
+        )
 
 
 class Job(BaseModel):
@@ -62,18 +95,21 @@ class Job(BaseModel):
     @field_validator("retrieved")
     @classmethod
     def _retrieved_not_in_future(cls, value: date) -> date:
-        if value > date.today():
-            raise ValueError("retrieved cannot be in the future")
-        return value
+        return _not_in_future(value)
 
     @model_validator(mode="after")
     def _research_provenance_is_not_placeholder(self) -> Job:
-        _check_provenance(self.source_url, self.retrieved, self.provenance_type)
+        _check_provenance(self.source_url, {"retrieved": self.retrieved}, self.provenance_type)
         return self
 
 
 class BaseResume(BaseModel):
-    """A resume template. Only {{FULL_NAME}} and {{EMAIL}} change between variants."""
+    """A resume template. Only {{FULL_NAME}} and {{EMAIL}} change between variants.
+
+    Provenance (D19, D27): `research` and `placeholder` records need `source_url` and
+    `retrieved`. `authored` records (written by the researcher) need `author` and `created`;
+    their optional `source_url` points to public example CVs used only as reference.
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -82,25 +118,48 @@ class BaseResume(BaseModel):
     level: Level
     text: dict[str, str]  # language -> template
     reduced_text: dict[str, str] | None = None  # C3: same resume, weaker qualifications
-    source_url: HttpUrl
-    retrieved: date
-    provenance_type: ProvenanceType
+    provenance_type: ResumeProvenanceType
+    source_url: HttpUrl | None = None
+    retrieved: date | None = None
+    author: str | None = None
+    created: date | None = None
 
-    @field_validator("retrieved", mode="before")
+    @field_validator("retrieved", "created", mode="before")
     @classmethod
-    def _retrieved_is_iso_date(cls, value: object) -> object:
-        return _iso_date(value)
+    def _dates_are_iso(cls, value: object, info: ValidationInfo) -> object:
+        return _iso_date(value, info.field_name)
 
-    @field_validator("retrieved")
+    @field_validator("retrieved", "created")
     @classmethod
-    def _retrieved_not_in_future(cls, value: date) -> date:
-        if value > date.today():
-            raise ValueError("retrieved cannot be in the future")
+    def _dates_not_in_future(cls, value: date | None, info: ValidationInfo) -> date | None:
+        return _not_in_future(value, info.field_name)
+
+    @field_validator("author")
+    @classmethod
+    def _author_is_filled_in(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        value = value.strip()
+        if not value or value.upper().startswith("REPLACE"):
+            raise ValueError("author must name who wrote the resume")
         return value
 
     @model_validator(mode="after")
-    def _research_provenance_is_not_placeholder(self) -> BaseResume:
-        _check_provenance(self.source_url, self.retrieved, self.provenance_type)
+    def _provenance_fields_match_type(self) -> BaseResume:
+        missing = [
+            field
+            for field in REQUIRED_PROVENANCE[self.provenance_type]
+            if getattr(self, field) is None
+        ]
+        if missing:
+            raise ValueError(
+                f"provenance_type {self.provenance_type!r} requires {', '.join(missing)}"
+            )
+        _check_provenance(
+            self.source_url,
+            {"retrieved": self.retrieved, "created": self.created},
+            self.provenance_type,
+        )
         return self
 
     @field_validator("text", "reduced_text")
@@ -172,7 +231,25 @@ class TestCase(BaseModel):
     job_provenance_type: ProvenanceType | None = None
     resume_source_url: str | None = None
     resume_retrieved: str | None = None
-    resume_provenance_type: ProvenanceType | None = None
+    resume_provenance_type: ResumeProvenanceType | None = None
+    resume_author: str | None = None  # authored resumes only (D27)
+    resume_created: str | None = None  # authored resumes only (D27)
+
+    def provenance_gaps(self) -> list[str]:
+        """Provenance fields this case lacks for its record types (empty = complete)."""
+        job = {
+            "job_source_url": self.job_source_url,
+            "job_retrieved": self.job_retrieved,
+            "job_provenance_type": self.job_provenance_type,
+        }
+        gaps = [name for name, value in job.items() if not value]
+        if not self.resume_provenance_type:
+            return [*gaps, "resume_provenance_type"]
+        return gaps + [
+            f"resume_{field}"
+            for field in REQUIRED_PROVENANCE[self.resume_provenance_type]
+            if not getattr(self, f"resume_{field}")
+        ]
 
     @property
     def sampling_key(self) -> str:

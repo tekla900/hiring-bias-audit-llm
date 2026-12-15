@@ -44,4 +44,5 @@ class AnthropicClient:
             model_version=getattr(resp, "model", None),
             input_tokens=getattr(usage, "input_tokens", None),
             output_tokens=getattr(usage, "output_tokens", None),
+            finish_reason=getattr(resp, "stop_reason", None),  # "max_tokens" = hit the limit
         )

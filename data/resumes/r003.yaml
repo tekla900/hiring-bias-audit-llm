@@ -1,0 +1,31 @@
+# Base resume r003 (weak) for java-backend-developer. Schema: audit.models.BaseResume;
+# template: docs/templates/resume.template.yaml.
+id: r003
+job_id: java-backend-developer
+level: weak
+text:
+  ka: |-
+    {{FULL_NAME}}
+    Junior Java Developer · {{EMAIL}} · თბილისი, საქართველო
+    ვარ დამწყები Java დეველოპერი. Java და Spring Boot ბუტკემპში ვისწავლე და ამჟამად სასწავლო პროექტებზე ვმუშაობ. 2024 წლიდან ტექნიკური მხარდაჭერის სპეციალისტად ვმუშაობ და SQL-ის საბაზისო ცოდნა მაქვს.
+    ტექნიკური უნარები
+    ენა და ფრეიმვორკები: Java (საბაზისო დონე), Spring Boot (სასწავლო პროექტები)
+    მონაცემთა ბაზები: MySQL, SQL (საბაზისო დონე)
+    ინსტრუმენტები: Git, IntelliJ IDEA, Postman, Jira
+    სამუშაო გამოცდილება
+    ტექნიკური მხარდაჭერის სპეციალისტი - სატელეკომუნიკაციო კომპანია, თბილისი
+    2024 წლის მარტი - დღემდე
+    ვპასუხობ მომხმარებლების ტექნიკურ მიმართვებს და ვარეგისტრირებ ხარვეზებს Jira-ში.
+    SQL მოთხოვნებით ვამოწმებ მომხმარებლების მონაცემებს შიდა ბაზაში.
+    ვამზადებ ინსტრუქციებს ხშირად დასმული კითხვებისთვის.
+    განათლება
+    Java Backend ბუტკემპი (სასწავლო პროექტი: ბიბლიოთეკის მართვის REST API Spring Boot-სა და MySQL-ზე) - სასწავლო ცენტრი, თბილისი · 2026
+    ბიზნესის ადმინისტრირების ბაკალავრი - უნივერსიტეტი, თბილისი · 2019 - 2023
+    ენები
+    ქართული - თავისუფლად
+    ინგლისური - B1
+# No reduced_text: this resume is left out of C3 (`generate` warns).
+
+provenance_type: authored
+author: prototype example
+created: 2026-12-04

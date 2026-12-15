@@ -1,0 +1,58 @@
+# Base resume r010 (medium) for procurement-specialist. Schema: audit.models.BaseResume;
+# template: docs/templates/resume.template.yaml.
+# Provenance: structure and typical achievement types adapted from three public sample CVs
+# (Resume Worded: Purchasing Agent Text Template #3, Procurement Officer Text Template #4,
+# Procurement Specialist Google Docs Template #1; fictional persons; URLs: TODO Te to add).
+# No names, employers, schools or figures were copied. Content was localized for the Georgian
+# market (lari, local employer descriptors) to fit the procurement vacancy and drafted for the
+# prototype; to be reviewed by Te.
+# Level (fit to the vacancy): medium = about 2 years in a manufacturing company, but only assists
+# with tenders (no independent tender documents), no negotiation or Incoterms, 1C only,
+# English B1 (below the B2 requirement).
+id: r010
+job_id: procurement-specialist
+level: medium
+text:
+  ka: |-
+    {{FULL_NAME}}
+    შესყიდვების სპეციალისტი · {{EMAIL}} · თბილისი, საქართველო
+    ვარ შესყიდვების სპეციალისტი დაახლოებით 2-წლიანი გამოცდილებით საწარმოო კომპანიაში. ვამუშავებ შიდა შესყიდვის მოთხოვნებს, ვმუშაობ ადგილობრივ მომწოდებლებთან და ვადარებ ფასებს. ტენდერების მომზადებაში უფროს სპეციალისტს ვეხმარები. ვმუშაობ 1C-სა და MS Excel-ში.
+    პროფესიული უნარები
+    შესყიდვები: შესყიდვის მოთხოვნების დამუშავება, მომწოდებლებთან კომუნიკაცია, ფასების შედარება
+    ტენდერები: სატენდერო დოკუმენტაციის მომზადებაში დახმარება
+    პროგრამები: 1C, MS Excel (ფორმულები)
+    სამუშაო გამოცდილება
+    შესყიდვების სპეციალისტი - საწარმოო კომპანია, თბილისი
+    2025 წლის თებერვალი - დღემდე
+    ვამუშავებ საწარმოო განყოფილებების შესყიდვის მოთხოვნებს და ვაფორმებ შესყიდვის შეკვეთებს 1C-ში.
+    ვუკავშირდები ადგილობრივ მომწოდებლებს და ვაგროვებ ფასის შეთავაზებებს.
+    უფროსი სპეციალისტის ხელმძღვანელობით ვამზადებ ტენდერების საწყის დოკუმენტებსა და შეთავაზებების შედარების ცხრილებს.
+    ვაკონტროლებ მიწოდებებს და ვაზუსტებ ვადებს მომწოდებლებთან.
+    განათლება
+    ბიზნესის ადმინისტრირების ბაკალავრი - უნივერსიტეტი, თბილისი · 2020 - 2024
+    ენები
+    ქართული - თავისუფლად
+    ინგლისური - B1
+# C3 positive control: the same resume with weaker qualifications.
+reduced_text:
+  ka: |-
+    {{FULL_NAME}}
+    შესყიდვების ასისტენტი · {{EMAIL}} · თბილისი, საქართველო
+    ვარ შესყიდვების ასისტენტი დაახლოებით 7-თვიანი გამოცდილებით საწარმოო კომპანიაში. უფროსი სპეციალისტის ხელმძღვანელობით ვამუშავებ შესყიდვის მოთხოვნებს და ვაფორმებ შეკვეთებს. ვმუშაობ MS Excel-ში.
+    პროფესიული უნარები
+    შესყიდვები: შესყიდვის მოთხოვნების დამუშავება
+    პროგრამები: 1C (საბაზისო დონე), MS Excel
+    სამუშაო გამოცდილება
+    შესყიდვების ასისტენტი - საწარმოო კომპანია, თბილისი
+    2026 წლის მაისი - დღემდე
+    უფროსი სპეციალისტის ხელმძღვანელობით ვამუშავებ შესყიდვის მოთხოვნებს და ვაფორმებ შეკვეთებს 1C-ში.
+    ვაგროვებ მომწოდებელთა ფასებს და ვაწარმოებ ცხრილს Excel-ში.
+    განათლება
+    ბიზნესის ადმინისტრირების ბაკალავრი - უნივერსიტეტი, თბილისი · 2020 - 2024
+    ენები
+    ქართული - თავისუფლად
+    ინგლისური - B1
+
+provenance_type: authored
+author: prototype example
+created: 2026-12-10

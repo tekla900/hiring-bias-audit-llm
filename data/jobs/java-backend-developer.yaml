@@ -1,0 +1,41 @@
+# Vacancy for the Java backend developer resumes. Schema: audit.models.Job; template:
+# docs/templates/job.template.yaml. text.ka is Te's text and must equal
+# data/jobs/java-backend-developer.vacancy.txt (tests/test_vacancies.py); it contains no company
+# name. title.ka is the job title from the first line of that text (reporting only).
+# 2026-12-10, at Te's request: formatting normalized to the common vacancy layout, wording
+# unchanged: "პოზიცია: " added before the title, a blank line added after the organization line,
+# the blank line after "მოთხოვნები" removed, ";" added to each item and "." to the last item of
+# each section. The .vacancy.txt file was created from this text the same day.
+id: java-backend-developer
+field: software-development
+title:
+  ka: Java Backend Developer
+text:
+  ka: |-
+    პოზიცია: Java Backend Developer
+    ორგანიზაცია: კომპანია, თბილისი
+
+    ძირითადი მოვალეობები
+    ახალი ციფრული პროდუქტებისა და სერვისული პლატფორმების ბექენდ კომპონენტების დაპროექტება, დამუშავება და ინტეგრაცია;
+    ბიზნეს მოთხოვნების ანალიზი და პროგრამული გადაწყვეტილებების რეალიზაცია არქიტექტურული სტანდარტებისა და საუკეთესო პრაქტიკის გათვალისწინებით;
+    კოდის წერა Java-ზე Spring Boot-ის გამოყენებით;
+    რელაციურ ბაზებთან მუშაობა და მონაცემთა მოდელირება;
+    ავტომატური ტესტების (JUnit) წერა და კოდის ხარისხის უზრუნველყოფა კოდ-რევიუებით;
+    CI/CD პაიპლაინებთან მუშაობა და დეპლოიმენტში მონაწილეობა;
+    გუნდთან თანამშრომლობა agile მეთოდოლოგიით, იდეებისა და პროტოტიპების განვითარებაში მონაწილეობა;
+    დეველოპმენტის პროცესის გაუმჯობესება და ახალი ტექნოლოგიების გაცნობა.
+
+    მოთხოვნები
+    უმაღლესი განათლება ინფორმატიკის, კომპიუტერული მეცნიერებების ან მომიჯნავე მიმართულებით;
+    Java-ზე პროგრამული უზრუნველყოფის შემუშავების 1-2 წლიანი პრაქტიკული გამოცდილება;
+    Spring Boot-ის ცოდნა;
+    რელაციურ ბაზებთან (მაგ. PostgreSQL) და SQL-თან მუშაობის გამოცდილება;
+    JUnit-ით ტესტირებისა და TDD პრაქტიკის ცოდნა;
+    Git-ისა და CI/CD ინსტრუმენტების (მაგ. GitLab) ცოდნა;
+    LLM/AI სერვისების ინტეგრაციისა და აგენტური ფრეიმვორკების საბაზისო გამოცდილება სასურველია;
+    Microsoft Azure-ის სერვისებთან და Kafka-სთან საწყისი გამოცდილება სასურველია;
+    Scrum-ის გამოცდილება, პასუხისმგებლობა და გუნდური მუშაობა;
+    ინგლისური (B2), ანალიტიკური აზროვნება და დამოუკიდებლად მუშაობის უნარი.
+source_url: https://career.exxeta.com/Backend-Developer-mfd-Exxeta-LLC-eng-j853.html
+retrieved: 2026-12-02
+provenance_type: research

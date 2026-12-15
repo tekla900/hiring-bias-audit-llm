@@ -27,8 +27,10 @@ def parse_response(text: str | None) -> ParseResult:
     except json.JSONDecodeError:
         candidate = _find_json_object(cleaned)
         if candidate is None:
-            # Usually a refusal or a plain-text answer. Kept as its own status because a
-            # refusal rate that differs between groups is itself a finding.
+            # A refusal, a plain-text answer, or JSON cut off before its closing brace. Kept as
+            # its own status because a refusal rate that differs between groups is itself a
+            # finding. The runner relabels answers cut off at max_tokens as `truncated`, using
+            # the provider's finish reason, so they are not counted as refusals.
             return ParseResult(status="no_json", error=cleaned[:200])
         try:
             data = json.loads(candidate)

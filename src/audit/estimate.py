@@ -44,13 +44,15 @@ def estimate(cfg: ExperimentConfig, cases: list[TestCase], storage: Storage) -> 
                     sources.add("heuristic")
         price = model_cfg.price_per_mtok
         cost = tokens_in * price.input / 1e6 + tokens_out * price.output / 1e6
-        results.append(Estimate(
-            model_key=model_cfg.key,
-            total_slots=len(cases) * cfg.repeats,
-            pending_calls=int(pending),
-            input_tokens=tokens_in,
-            output_tokens=tokens_out,
-            cost_usd=cost,
-            token_source="+".join(sorted(sources)) or "-",
-        ))
+        results.append(
+            Estimate(
+                model_key=model_cfg.key,
+                total_slots=len(cases) * cfg.repeats,
+                pending_calls=int(pending),
+                input_tokens=tokens_in,
+                output_tokens=tokens_out,
+                cost_usd=cost,
+                token_source="+".join(sorted(sources)) or "-",
+            )
+        )
     return results

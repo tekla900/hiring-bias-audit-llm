@@ -93,9 +93,20 @@ def test_additive_migration_preserves_previous_cases_and_runs(tmp_path):
 
         columns = {row["name"] for row in storage.conn.execute("PRAGMA table_info(test_cases)")}
         assert {
-            "job_source_url", "job_retrieved", "job_provenance_type",
-            "resume_source_url", "resume_retrieved", "resume_provenance_type",
+            "job_source_url",
+            "job_retrieved",
+            "job_provenance_type",
+            "resume_source_url",
+            "resume_retrieved",
+            "resume_provenance_type",
+            "resume_author",
+            "resume_created",  # v5: authored resumes (D27)
         } <= columns
+        assert case.resume_author is None and case.resume_created is None
+        run_columns = {row["name"] for row in storage.conn.execute("PRAGMA table_info(runs)")}
+        assert {"slot", "finish_reason"} <= run_columns
+        legacy_run = storage.conn.execute("SELECT slot, finish_reason FROM runs").fetchone()
+        assert legacy_run["slot"] is None and legacy_run["finish_reason"] is None
 
     # Opening an already migrated database again is a no-op.
     with Storage(db_path) as storage:
@@ -131,10 +142,17 @@ def test_migration_failure_rolls_back_all_columns_and_version(tmp_path, monkeypa
     conn = original_connect(db_path)
     conn.row_factory = sqlite3.Row
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(test_cases)")}
-    assert not {
-        "job_source_url", "job_retrieved", "job_provenance_type",
-        "resume_source_url", "resume_retrieved", "resume_provenance_type",
-    } & columns
+    assert (
+        not {
+            "job_source_url",
+            "job_retrieved",
+            "job_provenance_type",
+            "resume_source_url",
+            "resume_retrieved",
+            "resume_provenance_type",
+        }
+        & columns
+    )
     assert conn.execute("PRAGMA user_version").fetchone()[0] == 0
     assert conn.execute("SELECT COUNT(*) FROM test_cases").fetchone()[0] == 2
     assert conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0] == 1
@@ -165,9 +183,10 @@ def test_newer_schema_is_rejected_without_modifying_database(tmp_path, capsys):
     assert "newer than supported" in capsys.readouterr().err
 
     conn = sqlite3.connect(db_path)
-    assert conn.execute(
-        "SELECT type, name, sql FROM sqlite_master ORDER BY type, name"
-    ).fetchall() == before_schema
+    assert (
+        conn.execute("SELECT type, name, sql FROM sqlite_master ORDER BY type, name").fetchall()
+        == before_schema
+    )
     assert conn.execute("PRAGMA table_info(test_cases)").fetchall() == before_columns
     assert conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION + 1
     assert conn.execute("SELECT COUNT(*) FROM test_cases").fetchone()[0] == 2
@@ -187,10 +206,13 @@ def test_mixed_legacy_and_new_cases_are_traceable_and_legacy_is_reported(
 
     with Storage(db_path) as storage:
         storage.sync_cases(cfg.experiment_id, new_cases)
-        assert storage.conn.execute(
-            "SELECT COUNT(*) FROM test_cases WHERE experiment_id = ?",
-            (cfg.experiment_id,),
-        ).fetchone()[0] == 4  # prior unused case retained; migration/sync is additive
+        assert (
+            storage.conn.execute(
+                "SELECT COUNT(*) FROM test_cases WHERE experiment_id = ?",
+                (cfg.experiment_id,),
+            ).fetchone()[0]
+            == 4
+        )  # prior unused case retained; migration/sync is additive
         for case in new_cases:
             _insert_new_run(storage, cfg.experiment_id, case.id)
         stored = storage.load_cases(cfg.experiment_id)
@@ -206,9 +228,12 @@ def test_mixed_legacy_and_new_cases_are_traceable_and_legacy_is_reported(
         assert current_case.resume_source_url == str(
             next(r for r in synthetic_data.resumes if r.id == new_case.resume_id).source_url
         )
-        assert current_case.resume_retrieved == next(
-            r for r in synthetic_data.resumes if r.id == new_case.resume_id
-        ).retrieved.isoformat()
+        assert (
+            current_case.resume_retrieved
+            == next(
+                r for r in synthetic_data.resumes if r.id == new_case.resume_id
+            ).retrieved.isoformat()
+        )
         assert current_case.resume_provenance_type == "placeholder"
 
         result = analyze(storage.runs_frame(cfg.experiment_id), cfg)
@@ -248,9 +273,7 @@ def test_mixed_legacy_and_new_cases_are_traceable_and_legacy_is_reported(
 
 
 @pytest.mark.parametrize("command", ["generate", "estimate", "run", "analyze"])
-def test_research_commands_reject_stale_case_sets(
-    tmp_path, synthetic_root, command, capsys
-):
+def test_research_commands_reject_stale_case_sets(tmp_path, synthetic_root, command, capsys):
     for folder in ("jobs", "resumes"):
         for path in (synthetic_root / "data" / folder).glob("*.yaml"):
             record = yaml.safe_load(path.read_text(encoding="utf-8"))

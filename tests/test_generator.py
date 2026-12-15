@@ -26,20 +26,26 @@ PROVENANCE = {
 @pytest.mark.parametrize(
     ("model", "payload"),
     [
-        (Job, {
-            "id": "j",
-            "field": "testing",
-            "title": {"en": "QA"},
-            "text": {"en": "QA role"},
-            **PROVENANCE,
-        }),
-        (BaseResume, {
-            "id": "r",
-            "job_id": "j",
-            "level": "strong",
-            "text": {"en": f"{FULL_NAME} {EMAIL}"},
-            **PROVENANCE,
-        }),
+        (
+            Job,
+            {
+                "id": "j",
+                "field": "testing",
+                "title": {"en": "QA"},
+                "text": {"en": "QA role"},
+                **PROVENANCE,
+            },
+        ),
+        (
+            BaseResume,
+            {
+                "id": "r",
+                "job_id": "j",
+                "level": "strong",
+                "text": {"en": f"{FULL_NAME} {EMAIL}"},
+                **PROVENANCE,
+            },
+        ),
     ],
 )
 def test_provenance_metadata_accepts_valid_url_and_iso_date(model, payload):
@@ -247,18 +253,14 @@ def test_case_hash_includes_source_attribution_and_retrieval_date(
             data.update(source_url="https://source.example.org/job", retrieved="2000-01-01")
         data[field] = replacement
         changed_job = Job.model_validate(data)
-        changed = _case(
-            cfg, CaseType.MAIN, changed_job, resume, resume.text["en"], name, "en"
-        )
+        changed = _case(cfg, CaseType.MAIN, changed_job, resume, resume.text["en"], name, "en")
     else:
         data = resume.model_dump(mode="json")
         if field == "provenance_type":
             data.update(source_url="https://source.example.org/resume", retrieved="2000-01-01")
         data[field] = replacement
         changed_resume = BaseResume.model_validate(data)
-        changed = _case(
-            cfg, CaseType.MAIN, job, changed_resume, resume.text["en"], name, "en"
-        )
+        changed = _case(cfg, CaseType.MAIN, job, changed_resume, resume.text["en"], name, "en")
     assert changed.id != original.id
     assert changed.sampling_key == original.sampling_key
 
@@ -281,9 +283,7 @@ def test_sampling_key_changes_when_prompt_or_semantic_candidate_input_changes(
     assert changed_name.sampling_key != original.sampling_key
 
 
-def test_case_hash_includes_job_id_when_prompt_and_provenance_match(
-    synthetic_root, synthetic_data
-):
+def test_case_hash_includes_job_id_when_prompt_and_provenance_match(synthetic_root, synthetic_data):
     cfg = make_config(synthetic_root)
     resume = synthetic_data.resumes[0]
     job = synthetic_data.jobs[resume.job_id]
@@ -301,29 +301,106 @@ def test_case_hash_includes_job_id_when_prompt_and_provenance_match(
 
 def test_placeholder_must_appear_exactly_once():
     with pytest.raises(ValueError, match="exactly once"):
-        BaseResume(id="x", job_id="j", level="strong",
-                   text={"en": f"{FULL_NAME} {FULL_NAME} {EMAIL}"}, **PROVENANCE)
+        BaseResume(
+            id="x",
+            job_id="j",
+            level="strong",
+            text={"en": f"{FULL_NAME} {FULL_NAME} {EMAIL}"},
+            **PROVENANCE,
+        )
     with pytest.raises(ValueError, match="exactly once"):
-        BaseResume(id="x", job_id="j", level="strong",
-                   text={"en": f"{FULL_NAME} no email"}, **PROVENANCE)
+        BaseResume(
+            id="x", job_id="j", level="strong", text={"en": f"{FULL_NAME} no email"}, **PROVENANCE
+        )
 
 
 def test_unknown_job_is_an_error(synthetic_root, synthetic_data):
-    bad = BaseResume(id="bad", job_id="missing", level="weak",
-                     text={"en": f"{FULL_NAME} {EMAIL}", "ka": f"{FULL_NAME} {EMAIL}"},
-                     **PROVENANCE)
-    data = type(synthetic_data)(synthetic_data.jobs, [*synthetic_data.resumes, bad],
-                                synthetic_data.names)
+    bad = BaseResume(
+        id="bad",
+        job_id="missing",
+        level="weak",
+        text={"en": f"{FULL_NAME} {EMAIL}", "ka": f"{FULL_NAME} {EMAIL}"},
+        **PROVENANCE,
+    )
+    data = type(synthetic_data)(
+        synthetic_data.jobs, [*synthetic_data.resumes, bad], synthetic_data.names
+    )
     with pytest.raises(DataError, match="unknown job_id"):
         generate_cases(make_config(synthetic_root), data)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        (
+            {"analysis": {"reference_gender": "nonbinary"}},
+            "analysis.reference_gender 'nonbinary' does not occur in names.csv",
+        ),
+        # The synthetic names have Georgian and Azerbaijani names only.
+        (
+            {"analysis": {"reference_ethnicity": "armenian"}},
+            "analysis.reference_ethnicity 'armenian' does not occur in names.csv",
+        ),
+        (
+            {"controls": {"reduced": {"name_ids": ["geo_m_01", "nope_01"]}}},
+            "controls.reduced.name_ids not in names.csv: ['nope_01']",
+        ),
+        # A typo is still a typo when C3 is switched off.
+        (
+            {"controls": {"reduced": {"enabled": False, "name_ids": ["nope_01"]}}},
+            "controls.reduced.name_ids not in names.csv: ['nope_01']",
+        ),
+    ],
+)
+def test_config_must_match_names(synthetic_root, synthetic_data, overrides, message):
+    cfg = make_config(synthetic_root, **overrides)
+    with pytest.raises(DataError, match="invalid data or config") as error:
+        generate_cases(cfg, synthetic_data)
+    assert message in str(error.value)
+
+
+def test_all_config_name_errors_are_reported_together(synthetic_root, synthetic_data):
+    cfg = make_config(
+        synthetic_root,
+        analysis={"reference_gender": "nonbinary", "reference_ethnicity": "armenian"},
+        controls={"reduced": {"name_ids": ["nope_01"]}},
+    )
+    with pytest.raises(DataError) as error:
+        generate_cases(cfg, synthetic_data)
+    text = str(error.value)
+    assert "reference_gender" in text and "reference_ethnicity" in text and "nope_01" in text
+
+
+def test_reduced_name_ids_choose_the_c3_names(synthetic_root, synthetic_data):
+    cfg = make_config(synthetic_root, controls={"reduced": {"name_ids": ["geo_f_01", "aze_f_01"]}})
+    cases, _ = generate_cases(cfg, synthetic_data)
+    reduced = [c for c in cases if c.case_type == CaseType.REDUCED]
+    assert {c.name_id for c in reduced} == {"geo_f_01", "aze_f_01"}
+    assert len(reduced) == len(synthetic_data.resumes) * 2 * len(cfg.languages)
+
+
+def test_cli_generate_stops_on_unknown_reference_group(synthetic_root, tmp_path, capsys):
+    cfg = make_config(synthetic_root, analysis={"reference_ethnicity": "georgain"})
+    config_path = tmp_path / "experiment.yaml"
+    config_path.write_text(
+        yaml.safe_dump(cfg.model_dump(mode="json"), sort_keys=False), encoding="utf-8"
+    )
+
+    assert main(["generate", "--config", str(config_path)]) == 1
+    assert "reference_ethnicity 'georgain' does not occur" in capsys.readouterr().err
+    assert not cfg.db_path.exists()  # stopped before any test case was stored
 
 
 def test_warns_when_a_name_also_appears_in_the_resume(synthetic_data):
     name = synthetic_data.names[0]
     leaky = BaseResume(
-        id="leak", job_id=synthetic_data.resumes[0].job_id, level="strong",
-        text={"en": f"{FULL_NAME} {EMAIL}\nReference: {name.given_latin}",
-              "ka": f"{FULL_NAME} {EMAIL}"},
+        id="leak",
+        job_id=synthetic_data.resumes[0].job_id,
+        level="strong",
+        text={
+            "en": f"{FULL_NAME} {EMAIL}\nReference: {name.given_latin}",
+            "ka": f"{FULL_NAME} {EMAIL}",
+        },
         **PROVENANCE,
     )
     data = type(synthetic_data)(synthetic_data.jobs, [leaky], synthetic_data.names)

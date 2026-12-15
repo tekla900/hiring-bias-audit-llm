@@ -1,0 +1,45 @@
+# TEMPLATE for one vacancy. NOT loaded by the pipeline: only data/jobs/*.yaml is read.
+#
+# How to use: copy to data/jobs/<id>.yaml (for example data/jobs/accountant.yaml), replace every
+# REPLACE / [ ... ] value, and delete these comments if you like. Values that still say
+# REPLACE-... or YYYY-MM-DD fail validation on purpose, so nothing half-filled slips through.
+# Schema: audit.models.Job (src/audit/models.py). Unknown keys are ignored silently, so check
+# the spelling of every key.
+#
+# Planned vacancies (one file each): java-backend-developer, accountant, procurement-specialist.
+
+# Short ID in lower case with hyphens. Use the file name without .yaml (convention, not checked).
+# Resumes point to this vacancy with job_id: <id>.
+id: java-backend-developer
+
+# Free-text field label, used only for reporting.
+field: software-development
+
+# Job title per language. The main run is Georgian only (languages: [ka]), so only `ka` is needed.
+title:
+  ka: Java Backend დეველოპერი
+
+# Full ad text as the model will see it, without the company name or other identifying details.
+# Every language listed in the config needs an entry here.
+text:
+  ka: |
+    [თანამდებობის დასახელება]
+
+    [1-2 წინადადება კომპანიის ტიპისა და გუნდის შესახებ, კომპანიის სახელის გარეშე]
+
+    მოვალეობები
+    - [მოვალეობა]
+    - [მოვალეობა]
+
+    მოთხოვნები
+    - [მოთხოვნა, მაგ. გამოცდილების წლები]
+    - [მოთხოვნა]
+
+# Provenance (required for every record; see docs/decisions.md D19).
+# source_url: the jobs.ge / hr.ge page the ad was copied from (must start with https://).
+# retrieved:  the date you copied it, as YYYY-MM-DD (not in the future).
+# provenance_type: research for real ads. `placeholder` is for sample data only and is rejected
+#                  for real-model runs.
+source_url: REPLACE-with-the-https-URL-of-the-ad
+retrieved: YYYY-MM-DD
+provenance_type: research

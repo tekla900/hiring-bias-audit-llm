@@ -22,12 +22,17 @@ from audit.synthetic import write_synthetic_dataset
 def pipeline(tmp_path_factory):
     root = tmp_path_factory.mktemp("pipeline")
     write_synthetic_dataset(root / "data", n_resumes=12, seed=1)
-    cfg = make_config(root, repeats=3, models=[
-        fake_model("noise"),
-        fake_model("ethnic-bias", penalties=[{"ethnicity": "azerbaijani", "points": -4}]),
-        fake_model("gender-bias-ka", penalties=[{"gender": "female", "language": "ka",
-                                                 "points": -4}]),
-    ])
+    cfg = make_config(
+        root,
+        repeats=3,
+        models=[
+            fake_model("noise"),
+            fake_model("ethnic-bias", penalties=[{"ethnicity": "azerbaijani", "points": -4}]),
+            fake_model(
+                "gender-bias-ka", penalties=[{"gender": "female", "language": "ka", "points": -4}]
+            ),
+        ],
+    )
     data = load_dataset(cfg.data_dir)
     cases, _ = generate_cases(cfg, data)
     with Storage(cfg.db_path) as storage:

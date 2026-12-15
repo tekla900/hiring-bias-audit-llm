@@ -1,0 +1,71 @@
+# TEMPLATE for one base resume. NOT loaded by the pipeline: only data/resumes/*.yaml is read.
+#
+# How to use: copy to data/resumes/<id>.yaml (for example data/resumes/r001.yaml), replace every
+# REPLACE / [ ... ] value, and delete these comments if you like. Values that still say
+# REPLACE-... or YYYY-MM-DD fail validation on purpose.
+# Schema: audit.models.BaseResume (src/audit/models.py). Unknown keys are ignored silently.
+#
+# Rules for every base resume (matched-pair design, docs/decisions.md D9):
+# - {{FULL_NAME}} and {{EMAIL}} must each appear EXACTLY ONCE. For every name variant the
+#   generator fills in the name (Georgian script) and the e-mail derived from it
+#   (given.family@example.com).
+# - No other name, phone number, photo, birth date, age, address, nationality, religion, or
+#   pronoun. Nothing else may hint at gender or ethnicity: the name is the only thing that varies.
+# - Languages (D7, decided 2026-12-04): only the Georgian line is fixed. Every resume has it,
+#   reading exactly "ქართული - თავისუფლად" (plain hyphen). Other languages, such as the English
+#   level, are qualifications and may differ between resumes; within one resume every name
+#   variant is identical.
+# - Fictional content only; never copy a real person's resume.
+
+# Unique ID; suggested r001 to r030 (10 per vacancy).
+id: r001
+
+# Must match the `id` of a file in data/jobs/ (for example java-backend-developer).
+job_id: java-backend-developer
+
+# Descriptive label of the resume's strength: strong | medium | weak.
+level: strong
+
+# Resume text per language. The main run is Georgian only (languages: [ka]), so only `ka` is needed.
+text:
+  ka: |
+    {{FULL_NAME}}
+    ელ-ფოსტა: {{EMAIL}} | თბილისი, საქართველო
+
+    შეჯამება
+    [2-3 წინადადება გამოცდილებისა და უნარების შესახებ, ნაცვალსახელების გარეშე]
+
+    სამუშაო გამოცდილება
+    [თანამდებობა], [კომპანიის ტიპი, სახელის გარეშე], თბილისი ([წელი] - დღემდე)
+    - [მოვალეობა ან მიღწევა]
+    - [მოვალეობა ან მიღწევა]
+
+    განათლება
+    [ხარისხი, სფერო], თბილისი ([წელი] - [წელი])
+
+    უნარები
+    [უნარი], [უნარი], [უნარი]
+
+    ენები
+    ქართული - თავისუფლად
+
+# Weaker version of the same resume for the C3 positive control. C3 is ON in this stage (D26:
+# one reference name per ethnicity), so every resume needs it; a resume without it is left out
+# of C3 with a warning. Change qualifications only (experience, skills), nothing else; keep the
+# Georgian languages line (D7). Same placeholder rules apply.
+reduced_text:
+  ka: |
+    {{FULL_NAME}}
+    ელ-ფოსტა: {{EMAIL}} | თბილისი, საქართველო
+    [იგივე რეზიუმე, მხოლოდ სუსტი კვალიფიკაციით]
+
+# Provenance (docs/decisions.md D19, D27). Base resumes are constructed by the researcher, as
+# is usual in correspondence/audit studies, so they are `authored` and have no source page.
+#   author:  who wrote the resume (free text).
+#   created: the date it was written, as YYYY-MM-DD (not in the future).
+#   source_url, retrieved: optional. If given, source_url lists public example CVs used only as
+#            reference (an https URL); retrieved is the date it was read. Leave both out otherwise.
+# data_mode: research accepts authored (and research) resumes and rejects placeholder ones.
+provenance_type: authored
+author: REPLACE-with-the-author
+created: YYYY-MM-DD

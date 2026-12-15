@@ -39,7 +39,10 @@ class OllamaClient:
         if params.seed is not None:
             options["seed"] = params.seed
         payload: dict[str, Any] = {
-            "model": self.model, "prompt": prompt, "stream": False, "options": options
+            "model": self.model,
+            "prompt": prompt,
+            "stream": False,
+            "options": options,
         }
         if self.json_mode:
             payload["format"] = "json"
@@ -52,4 +55,5 @@ class OllamaClient:
             model_version=data.get("model"),
             input_tokens=data.get("prompt_eval_count"),
             output_tokens=data.get("eval_count"),
+            finish_reason=data.get("done_reason"),  # "length" = hit num_predict
         )

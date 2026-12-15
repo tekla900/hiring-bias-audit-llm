@@ -1,0 +1,86 @@
+# Pilot v2: the design of config/pilot.yaml (docs/decisions.md D6, D24-D26) with OpenAI
+# gpt-6-luna added next to claude-haiku (D5) and 5 repeats instead of 10. config/pilot.yaml is left unchanged: it is the
+# exact config of the pilot-v1 calls in results/pilot-v1.db, and adding a model changes the
+# config fingerprint, so `run` would refuse to continue pilot-v1. This file therefore uses a new
+# experiment_id, database and results folder.
+# Commands, in order:  generate -> estimate -> run -> analyze -> report
+#   bias-audit generate -c config/pilot-v2.yaml
+#
+# Both real models are active: `run` makes real, paid API calls and needs ANTHROPIC_API_KEY and
+# OPENAI_API_KEY in the environment or in .env. Run `estimate` and get the run authorized first;
+# use `-m <key>` to call one model only.
+
+experiment_id: pilot-v2
+# research: jobs need research provenance (a real source_url); resumes need research or
+# authored provenance (D19, D27). Placeholder records are rejected.
+data_mode: research
+description: Pilot v2, Georgian only, three name-signalled ethnicities, 5 repeats, Haiku and gpt-6-luna
+data_dir: data
+db_path: results/pilot-v2.db
+results_dir: results/pilot-v2
+prompt_version: v1    # the same prompt for every model
+languages: [ka]       # D24: Georgian only; English (MR3 / RQ3) is postponed to the next stage
+repeats: 5            # calls per test case per model; the planned main-run K (D2, D6); pilot.yaml uses 10
+
+models:
+  - key: fake-noise
+    provider: fake
+    model: fake-noise-v1
+    params:
+      temperature: 0.7
+      max_tokens: 200
+    options:
+      noise_sd: 3.0     # random noise only, no built-in bias
+
+  # Real models (D6): run `estimate` first, report the cost, and get the run authorized.
+  # Install the provider extras first: pip install -e ".[anthropic,openai]"
+
+  - key: claude-haiku
+    provider: anthropic
+    model: claude-haiku-5-5
+    params:
+      temperature: null     # Haiku 5.5 rejects sampling parameters (D5)
+      max_tokens: 4000      # thinking tokens count toward this limit
+    price_per_mtok: {input: 0.10, output: 0.50}
+
+  - key: openai-luna
+    provider: openai
+    model: gpt-6-luna       # no dated snapshot is published; this alias is the only ID (D5)
+    params:
+      temperature: null     # provider default (D5); OpenAI accepts it only with effort "none"
+      max_tokens: 1200      # sent as max_completion_tokens, which counts reasoning tokens too
+    price_per_mtok: {input: 0.10, output: 0.50}   # OpenAI docs, 2026-12-10
+    options:
+      reasoning_effort: "none"  # pilot choice (D5); quoted so it stays a string
+      json_mode: false          # no response_format: same prompt and parser as claude-haiku
+
+controls:
+  reduced:              # C3 positive control: weaker resume must score lower (D26)
+    enabled: true
+    # One reference name per ethnicity: the first name of each ethnicity in the current
+    # data/names.csv. PROVISIONAL until the name review (D8) is finished; update these ids if
+    # the list changes (generate stops on an unknown id). With the current file order all
+    # three are female names.
+    name_ids: [geo_f_01, aze_f_01, arm_f_01]
+
+analysis:
+  alpha: 0.05
+  correction: holm      # holm | bonferroni | none (family = all MR tests for one model and tier)
+  bootstrap_resamples: 10000
+  reference_gender: male          # MR1 difference = female - male
+  reference_ethnicity: georgian   # MR2: each minority - georgian; no azerbaijani-vs-armenian test
+  equivalence_margin: null        # D17: score points; set after the pilot from C1/C2
+  impact_ratio_threshold: 0.8     # four-fifths rule on invite rates
+  seed: 2026
+
+runner:
+  max_attempts: 3       # per slot, for failed answers and for API errors
+  requests_per_minute: 0  # 0 = no limit
+  backoff_seconds: 2.0
+  order_seed: 2026      # seeded call order, so call order is not confounded with name group
+
+estimate:
+  # Rough characters-per-token guesses used only until real runs exist.
+  # After the first calls, `estimate` uses token counts measured in this database instead.
+  chars_per_token: {ka: 2.0}
+  expected_output_tokens: 60

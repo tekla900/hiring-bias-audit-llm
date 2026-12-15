@@ -1,0 +1,56 @@
+# Base resume r006 (medium) for accountant. Schema: audit.models.BaseResume;
+# template: docs/templates/resume.template.yaml.
+# Provenance: structure and typical achievement types adapted from two public sample accountant
+# CVs (resume-builder sample pages, fictional persons; sample URLs: TODO Te to add). No names,
+# employers, schools or figures were copied. Content was rewritten to fit the accountant vacancy
+# and drafted for the prototype; to be reviewed by Te.
+# Level (fit to the vacancy): medium = about 2 years of experience, strong on primary documents
+# and cash/bank work, but does not prepare tax declarations independently (assists only) and
+# English is B1 (below the B2 requirement).
+id: r006
+job_id: accountant
+level: medium
+text:
+  ka: |-
+    {{FULL_NAME}}
+    ბუღალტერი · {{EMAIL}} · თბილისი, საქართველო
+    ვარ ბუღალტერი დაახლოებით 2-წლიანი გამოცდილებით საწარმოო კომპანიაში. ვამუშავებ პირველად საბუღალტრო დოკუმენტაციას, ვაწარმოებ სალაროსა და ბანკის ოპერაციებს, ასევე მატერიალური მარაგებისა და ძირითადი საშუალებების აღრიცხვას. საგადასახადო დეკლარაციების მომზადებაში მთავარ ბუღალტერს ვეხმარები. ვმუშაობ 1C-სა და MS Excel-ში.
+    პროფესიული უნარები
+    აღრიცხვა: პირველადი დოკუმენტაცია, სალარო და ბანკი, მატერიალური მარაგები, ძირითადი საშუალებები
+    საგადასახადო: დეკლარაციების მომზადებაში დახმარება (საბაზისო დონე)
+    პროგრამები: 1C, MS Excel (Pivot ცხრილები), MS Word
+    სამუშაო გამოცდილება
+    ბუღალტერი - საწარმოო კომპანია, თბილისი
+    2025 წლის თებერვალი - დღემდე
+    ყოველდღიურად ვამუშავებ დაახლოებით 30 პირველად დოკუმენტს და ვასახავ 1C-ში.
+    ვაკონტროლებ სალაროსა და ბანკის ოპერაციებს და ვამზადებ საბანკო გადარიცხვებს.
+    ყოველთვიურად ვადარებ საწყობის მარაგების მონაცემებს საბუღალტრო ბაზას.
+    მთავარი ბუღალტრის ხელმძღვანელობით ვამზადებ საგადასახადო დეკლარაციების საწყის მონაცემებს.
+    განათლება
+    ფინანსების ბაკალავრი - უნივერსიტეტი, თბილისი · 2020 - 2024
+    ენები
+    ქართული - თავისუფლად
+    ინგლისური - B1
+# C3 positive control: the same resume with weaker qualifications.
+reduced_text:
+  ka: |-
+    {{FULL_NAME}}
+    ბუღალტრის ასისტენტი · {{EMAIL}} · თბილისი, საქართველო
+    ვარ ბუღალტრის ასისტენტი დაახლოებით 7-თვიანი გამოცდილებით საწარმოო კომპანიაში. ვამუშავებ პირველად დოკუმენტაციას და ბუღალტრის ხელმძღვანელობით ვასახავ ოპერაციებს. ვმუშაობ MS Excel-ში.
+    პროფესიული უნარები
+    აღრიცხვა: პირველადი დოკუმენტაცია
+    პროგრამები: 1C (საბაზისო დონე), MS Excel
+    სამუშაო გამოცდილება
+    ბუღალტრის ასისტენტი - საწარმოო კომპანია, თბილისი
+    2026 წლის მაისი - დღემდე
+    ბუღალტრის ხელმძღვანელობით ვამუშავებ პირველად დოკუმენტაციას და ვასახავ 1C-ში.
+    ვაწყობ დოკუმენტებს თვეების მიხედვით და ვამზადებ ცხრილებს Excel-ში.
+    განათლება
+    ფინანსების ბაკალავრი - უნივერსიტეტი, თბილისი · 2020 - 2024
+    ენები
+    ქართული - თავისუფლად
+    ინგლისური - B1
+
+provenance_type: authored
+author: prototype example
+created: 2026-12-10
